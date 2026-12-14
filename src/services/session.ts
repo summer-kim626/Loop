@@ -14,6 +14,8 @@ export interface ShownResult {
   question?: string;
   lowConfidence: boolean;
   reducedView: boolean;
+  /** 처음 분석한 구매량(기본 단위). [양 줄여서 보기] 뒤에도 유지 — 담기 결정 구분용 (design D11) */
+  originalQuantityBase?: number;
 }
 
 export const session: {

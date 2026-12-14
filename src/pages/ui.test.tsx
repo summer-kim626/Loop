@@ -184,10 +184,25 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByText('1,833원', { selector: 'b' }).parentElement).toHaveTextContent('추천');
     expect(screen.getByText('바로 만들 수 있어요')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /장바구니|구매하기/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: '그대로 살게요' }));
-    await user.click(screen.getByRole('button', { name: '줄여서 살게요' }));
-    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /줄여서 살게요/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /그대로 살게요|줄여서 살게요/ })).toBeNull();
+    const skip = screen.getByRole('button', { name: '이번엔 안 살게요' });
+    await user.click(skip);
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'skip', systemVerdict: 'reduce' }]);
+    expect(skip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('안 사기로 기록했어요. 다시 누르면 지워져요')).toBeInTheDocument();
+    await user.click(skip);
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toHaveLength(0);
+    expect(skip).toHaveAttribute('aria-pressed', 'false');
+  });
+  it('② 양 줄여서 보기 → 담기 확인 = 줄여서 사기로 기록 (REQ-042 · D11)', async () => {
+    fillScenario('chicken');
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    await user.click(screen.getByRole('button', { name: '양 줄여서 보기' }));
+    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '확인' }));
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ ingredientId: 'chicken_thigh', choice: 'reduce' }]);
   });
   it('근거 수정: 주 7회 → 그대로 사기, 0회는 저장 불가', async () => {
     fillScenario('chicken');
@@ -234,8 +249,11 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
     expect(getInventory().length).toBe(before);
+    await user.click(screen.getByRole('button', { name: '이번엔 안 살게요' }));
     await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
     await user.click(screen.getByRole('button', { name: '확인' }));
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'buy' }]);
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toHaveLength(1);
     const added = getInventory().find((l) => l.ingredientId === 'onion')!;
     expect(added.quantityBase).toBe(1000);
     expect(added.expiresAt).toBe('2027-01-04');
@@ -394,7 +412,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(screen.getByText('10끼', { selector: '.meals-hero b' })).toBeInTheDocument();
     const meter = screen.getByRole('meter', { name: '지금 냉장고 재료로 가능한 끼니' });
     expect(meter).toHaveAttribute('aria-valuemax', '10');
-    expect(screen.getByText("고른 내용은 '확인 후 결정'으로 기록돼요")).toBeInTheDocument();
+    expect(screen.getByText('냉장고에 담으면 산 것으로 기록돼요')).toBeInTheDocument();
     const now = Number(meter.getAttribute('aria-valuenow'));
     expect(screen.getByText('바로 만들 수 있어요').parentElement).toHaveTextContent(`${now}끼`);
     if (now < 10) {
@@ -402,7 +420,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
       for (const el of rest.querySelectorAll('.recipe-servings')) expect(Number(el.textContent!.replace('끼', ''))).toBeLessThanOrEqual(10 - now);
     }
   });
-  it('결과 위계(D10): 끼니 블록 칸 수 = 총 끼니 · 채운 칸 = 지금 재료, 결정은 답 패널 밖, 근거 행에 지금 재료 지표 없음', async () => {
+  it('결과 위계(D10): 끼니 블록 칸 수 = 총 끼니 · 채운 칸 = 지금 재료, 결정 구역은 답 패널 밖, 근거 행에 지금 재료 지표 없음', async () => {
     fillScenario('chicken');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
@@ -414,7 +432,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(meter.querySelectorAll('span.on')).toHaveLength(now);
     const answer = screen.getByRole('heading', { level: 1 }).closest('section')!;
     expect(answer).toHaveClass('answer-reduce');
-    expect(answer).not.toContainElement(screen.getByRole('group', { name: '내 결정' }));
+    expect(answer).not.toContainElement(screen.getByRole('region', { name: '내 결정' }));
     expect(screen.queryByText('지금 재료로 바로')).toBeNull();
     expect(screen.getByText('한 끼당 가격 비교').closest('section')).toContainElement(screen.getByRole('heading', { name: '이렇게 계산했어요' }));
   });

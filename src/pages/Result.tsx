@@ -16,16 +16,10 @@ import { VERDICT_LABEL, type Verdict } from '../domain/verdict';
 import { addDays, today } from '../lib/clock';
 import { baseUnitLabel, formatBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
-import { getDecisions, recordDecision } from '../services/decisions';
+import { getDecisions, recordDecision, removeDecision } from '../services/decisions';
 import { clearDraft } from '../services/draft';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, setInventory, setProfile, useStored } from '../lib/storage';
-
-const CHOICES: { verdict: Verdict; label: string }[] = [
-  { verdict: 'buy', label: '그대로 살게요' },
-  { verdict: 'reduce', label: '줄여서 살게요' },
-  { verdict: 'skip', label: '이번엔 안 살게요' },
-];
 
 const TONE: Record<Verdict, string> = { buy: 'success', reduce: 'warning', skip: 'danger' };
 
@@ -80,7 +74,7 @@ export function Result() {
     if (!r.recommended) return;
     const out = recalc({ ...input, quantity: r.recommended.quantityBase, unit: unitInput(ing.baseUnit), price: undefined, compareSmallPack: false });
     if (out.ok) {
-      replace({ ...shown, resultId: newId('res'), result: out.result, reducedView: true, answer: undefined, question: undefined, lowConfidence: false });
+      replace({ ...shown, resultId: newId('res'), result: out.result, reducedView: true, originalQuantityBase: shown.originalQuantityBase ?? r.quantityBase, answer: undefined, question: undefined, lowConfidence: false });
       setNotice(`권장량 ${r.recommended.label} 기준으로 다시 계산했어요`);
     }
   };
@@ -125,20 +119,18 @@ export function Result() {
           <p className="estimate"><InfoIcon /> 끼니 수와 소비기한은 추정값이에요</p>
         </section>
 
-        {/* 결정 — 카드 밖 세그먼트 (REQ-042) */}
-        <section className="decide" aria-labelledby="decide-title">
-          <h2 id="decide-title" className="section-title">어떻게 할까요?</h2>
-          <div className="decisions" role="group" aria-label="내 결정">
-            {CHOICES.map((ch) => (
-              <button key={ch.verdict} type="button" className="decision" aria-pressed={choice === ch.verdict}
-                onClick={() => { recordDecision(shown.resultId, r.ingredientId, r.verdict, ch.verdict); toast('결정을 기록했어요'); }}>
-                {ch.label}
-                {choice === ch.verdict && <CheckIcon width={14} height={14} aria-hidden />}
-              </button>
-            ))}
-          </div>
-          {choice && <p className="decide-done" role="status"><CheckIcon width={16} height={16} aria-hidden /> 결정을 기록했어요</p>}
-          <p className="small muted decide-note">고른 내용은 '확인 후 결정'으로 기록돼요</p>
+        {/* 결정 — 산 경우는 담기 확인이 결정, 안 사는 경우만 버튼 (REQ-042, design D11) */}
+        <section className="decide" aria-label="내 결정">
+          <button type="button" className="skip-btn" aria-pressed={choice === 'skip'}
+            onClick={() => {
+              if (choice === 'skip') { removeDecision(shown.resultId); toast('기록을 지웠어요'); }
+              else { recordDecision(shown.resultId, r.ingredientId, r.verdict, 'skip'); toast('안 사기로 기록했어요'); }
+            }}>
+            {choice === 'skip' && <CheckIcon width={18} height={18} aria-hidden />}
+            이번엔 안 살게요
+          </button>
+          {choice === 'skip' && <p className="decide-done" role="status">안 사기로 기록했어요. 다시 누르면 지워져요</p>}
+          <p className="small muted decide-note">냉장고에 담으면 산 것으로 기록돼요</p>
         </section>
 
         {/* ③ 근거 + ④ 소포장 비교 */}
@@ -248,6 +240,8 @@ export function Result() {
               id: newId('lot'), ingredientId: r.ingredientId, quantityBase: q, displayLabel: formatBase(q, ing.baseUnit),
               purchasedAt: today(), storage, expiresAt, expiryUserSet: userSet,
             }]);
+            const original = shown.originalQuantityBase ?? r.quantityBase;
+            recordDecision(shown.resultId, r.ingredientId, r.verdict, q < original ? 'reduce' : 'buy');
             clearDraft();
             session.shown = null;
             toast('냉장고에 담았어요');

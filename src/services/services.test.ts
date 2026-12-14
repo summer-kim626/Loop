@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyze, TIMEOUT_MS } from './analyze';
 import { getFailStreak } from './failStreak';
 import { suggestCandidates } from './candidates';
-import { recordDecision, getDecisions } from './decisions';
+import { recordDecision, getDecisions, removeDecision } from './decisions';
 import { validateDraft } from './validation';
 import { EMPTY_DRAFT } from './draft';
 import { setDemo, setProfile } from '../lib/storage';
@@ -101,6 +101,8 @@ describe('candidates · decisions · validation', () => {
     recordDecision('res-1', 'egg', 'skip', 'reduce');
     expect(getDecisions()).toHaveLength(1);
     expect(getDecisions()[0].choice).toBe('reduce');
+    removeDecision('res-1');
+    expect(getDecisions()).toHaveLength(0);
   });
   it('입력 규칙 경계값 (REQ-030)', () => {
     const v = (p: Partial<typeof EMPTY_DRAFT>) => validateDraft({ ...EMPTY_DRAFT, ...p });
