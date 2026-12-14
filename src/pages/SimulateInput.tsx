@@ -16,7 +16,6 @@ import { getInventory, useStored } from '../lib/storage';
 import { isDraftEmpty, loadDraft, saveDraft, type PurchaseDraft } from '../services/draft';
 import { applyScenario } from '../services/scenario';
 import { session } from '../services/session';
-import { DAILY_LIMIT, getUsage, remainingToday } from '../services/usage';
 import { draftToInput, validateDraft } from '../services/validation';
 import type { ScenarioId } from '../data/scenarios';
 
@@ -69,7 +68,7 @@ export function smallPackText(d: PurchaseDraft): string {
   return `${ing.name} ${smaller.u.label}${smaller.u.price ? ` · ${won(smaller.u.price)}` : ''}과 한 끼당 가격을 비교해요`;
 }
 
-/** SIM-01 입력 (REQ-030 ~ REQ-033, REQ-070) */
+/** SIM-01 입력 (REQ-030 ~ REQ-033) */
 export function SimulateInput() {
   const navigate = useNavigate();
   const kbInset = useKeyboardInset();
@@ -81,10 +80,8 @@ export function SimulateInput() {
   const [activeIdx, setActiveIdx] = useState(-1);
   const [hint, setHint] = useState<string | null>(null);
   const [exampleOpen, setExampleOpen] = useState(false);
-  const [limitOpen, setLimitOpen] = useState(false);
   const [unitErrShown, setUnitErrShown] = useState<string | undefined>(unitError);
   const inventory = useStored(getInventory);
-  useStored(getUsage);
   const listId = useId();
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -101,7 +98,6 @@ export function SimulateInput() {
   const { errors, complete } = validateDraft(draft);
   const ingredient = getIngredient(draft.ingredientId);
   const suggestions = useMemo(() => (ingredient ? [] : suggest(draft.name)), [draft.name, ingredient]);
-  const remaining = remainingToday();
   const empty = isDraftEmpty(draft);
 
   const update = (patch: Partial<PurchaseDraft>) => {
@@ -130,12 +126,8 @@ export function SimulateInput() {
       setHint('재료와 양을 먼저 넣어 주세요');
       return;
     }
-    if (remainingToday() <= 0) {
-      setLimitOpen(true);
-      return;
-    }
     saveDraft(draft);
-    session.pending = { input: draftToInput(draft, question), countsTowardLimit: true };
+    session.pending = { input: draftToInput(draft, question) };
     navigate('/simulate/analyzing');
   };
 
@@ -288,21 +280,12 @@ export function SimulateInput() {
       {/* 키보드가 열리면 버튼을 키보드 바로 위로 올린다 */}
       <div className="cta-bar" style={kbInset > 0 ? { bottom: kbInset } : undefined}>
         {hint && <p className="field-error" role="alert" style={{ textAlign: 'center' }}>{hint}</p>}
-        <p className="small" style={{ margin: 0, textAlign: 'center', color: remaining === 0 ? 'var(--color-danger)' : 'var(--color-text-sub)' }}>
-          오늘 남은 분석 {remaining}회 / {DAILY_LIMIT}회
-        </p>
         <button type="button" className="btn btn-primary btn-block" aria-disabled={!complete} onClick={() => start()}>분석하기</button>
       </div>
 
       {exampleOpen && (
         <BottomSheet title="예시 채우기" onClose={() => setExampleOpen(false)}>
           <ScenarioPicker onPick={fillExample} />
-        </BottomSheet>
-      )}
-      {limitOpen && (
-        <BottomSheet title="오늘 무료 분석 3회를 모두 썼어요" onClose={() => setLimitOpen(false)}>
-          <p style={{ margin: 0 }}>내일 0시에 다시 쓸 수 있어요.</p>
-          <button type="button" className="btn btn-primary btn-block" onClick={() => setLimitOpen(false)}>확인</button>
         </BottomSheet>
       )}
     </>

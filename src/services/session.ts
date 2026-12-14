@@ -4,7 +4,6 @@ import type { AnalyzeOutcome } from './analyze';
 /** 화면 사이에 넘기는 메모리 상태 (새로고침하면 사라짐 — simulation-result design D2) */
 export interface PendingRequest {
   input: SimulationInput;
-  countsTowardLimit: boolean;
 }
 
 export interface ShownResult {

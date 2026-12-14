@@ -109,7 +109,6 @@ interface DemoSettings { failureEnabled: boolean;
 | `loop:v1:draft` | SIM-01 입력 초안 | 키만 예약 (`add-purchase-input`) |
 | `loop:v1:decisions` | 판정 선택 기록 | 키만 예약 (`add-simulation-result`) |
 | `loop:v1:fail-streak` | 연속 실패 횟수 | 키만 예약 (`add-simulation-fallback`) |
-| `loop:v1:usage` | 일일 사용 횟수 | 키만 예약 (`add-daily-usage-limit`) |
 
 - 저장소 접근은 `storage` 모듈 하나로 모으고, 읽을 때 형식 검증에 실패하면 시드를 돌려준다.
 - 날짜는 KST 기준 ISO 문자열. 시연 재현성을 위해 "오늘"은 `clock` 모듈 하나에서 얻는다.

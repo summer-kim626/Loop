@@ -6,7 +6,6 @@ import { simulate, type SimulationInput, type SimulationResult } from '../domain
 import { answerQuestion } from '../domain/answers';
 import { suggestCandidates, type Candidate } from './candidates';
 import { recordSystemFailure, resetFailStreak } from './failStreak';
-import { recordUsage } from './usage';
 
 export const STEP_LABELS = ['보관 기한 확인', '내 한 끼 사용량 계산', '냉장고 재료와 레시피 맞추는 중', '소비 계획 만들기'] as const;
 export const STEP_MS = 600;
@@ -23,8 +22,6 @@ export type AnalyzeOutcome =
 export interface AnalyzeOptions {
   signal?: AbortSignal;
   onStep?: (doneCount: number) => void;
-  /** 입력 화면에서 새로 시작한 분석이면 하루 사용 횟수에 센다 (REQ-070) */
-  countsTowardLimit?: boolean;
   /** 테스트용: 계산 직전에 끼워 넣는 작업 (타임아웃 검증) */
   runner?: () => Promise<unknown>;
   /** 테스트용: 응답 해석을 앞에서부터 n번 실패시킨다 */
@@ -146,7 +143,6 @@ export async function analyze(rawInput: SimulationInput, opts: AnalyzeOptions = 
 
   if (outcome.ok) {
     resetFailStreak();
-    if (opts.countsTowardLimit && !outcome.lowConfidence) recordUsage();
   } else if (outcome.error === 'timeout' || outcome.error === 'server') {
     const streak = recordSystemFailure();
     outcome = { ...outcome, failStreak: streak.count, averageMeals: outcome.error === 'server' ? averageMeals(input) : undefined };

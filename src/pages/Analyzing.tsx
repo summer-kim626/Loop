@@ -55,7 +55,7 @@ export function Analyzing() {
     if (!req) return;
     const controller = new AbortController();
     ctrl.current = controller;
-    analyze(req.input, { signal: controller.signal, onStep: setDone, countsTowardLimit: req.countsTowardLimit })
+    analyze(req.input, { signal: controller.signal, onStep: setDone })
       .then((out) => {
         session.pending = null;
         session.lastInput = req.input;

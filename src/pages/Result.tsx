@@ -86,7 +86,7 @@ export function Result() {
   };
 
   const ask = (q: string) => {
-    session.pending = { input: { ...input, question: q }, countsTowardLimit: false };
+    session.pending = { input: { ...input, question: q } };
     navigate('/simulate/analyzing');
   };
 

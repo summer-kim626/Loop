@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyze, TIMEOUT_MS } from './analyze';
 import { getFailStreak } from './failStreak';
-import { getUsage, recordUsage, remainingToday } from './usage';
 import { suggestCandidates } from './candidates';
 import { recordDecision, getDecisions } from './decisions';
 import { validateDraft } from './validation';
@@ -57,11 +56,10 @@ describe('analyze (REQ-040, REQ-050 ~ REQ-053)', () => {
   });
   it('응답 해석 실패 두 번 → 템플릿 문장 · low', async () => {
     setDemo({ failureEnabled: true, failureType: 'parse' });
-    const out = await run(analyze(inputFor('onion'), { countsTowardLimit: true }));
+    const out = await run(analyze(inputFor('onion')));
     expect(out.ok && out.lowConfidence).toBe(true);
     expect(out.ok && out.result.reasons).toEqual(['양파 1kg은 약 10끼 분량이에요']);
     expect(out.ok && out.result.confidence).toBe('low');
-    expect(getUsage().count).toBe(0);
   });
   it('응답 해석 첫 실패만 → 재시도 성공 → 정상 결과', async () => {
     const out = await run(analyze(inputFor('onion'), { parseFailures: 1 }));
@@ -91,23 +89,6 @@ describe('analyze (REQ-040, REQ-050 ~ REQ-053)', () => {
     setProfile(seedProfile(7));
     const out = await run(analyze(inputFor('chicken')));
     expect(out.ok && out.result.verdict).toBe('buy');
-  });
-});
-
-describe('usage limit (REQ-070)', () => {
-  it('성공만 집계, 결과 화면 재분석은 미집계', async () => {
-    await run(analyze(inputFor('onion'), { countsTowardLimit: true }));
-    setDemo({ failureEnabled: true, failureType: 'timeout' });
-    await run(analyze(inputFor('onion'), { countsTowardLimit: true }));
-    setDemo({ failureEnabled: false, failureType: 'timeout' });
-    await run(analyze({ ...inputFor('onion'), question: '냉동하면 얼마나 가요?' }, { countsTowardLimit: false }));
-    expect(getUsage().count).toBe(1);
-  });
-  it('자정(KST)에 초기화', () => {
-    recordUsage(); recordUsage(); recordUsage();
-    expect(remainingToday()).toBe(0);
-    setNow(Date.parse(`${TODAY}T15:00:00Z`)); // 다음 날 00:00 KST
-    expect(remainingToday()).toBe(3);
   });
 });
 

@@ -4,7 +4,6 @@ import { renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
 import { KEYS, getDemo, getInventory, setDemo, setInventory } from '../lib/storage';
 import { TIMEOUT_MS } from '../services/analyze';
-import { recordUsage } from '../services/usage';
 import { saveDraft, EMPTY_DRAFT } from '../services/draft';
 import { getScenario } from '../data/scenarios';
 import { applyScenario } from '../services/scenario';
@@ -156,16 +155,11 @@ describe('입력 (REQ-030 ~ REQ-033)', () => {
     renderApp('/simulate');
     expect(screen.getByRole('note')).toHaveTextContent('냉장고에 계란 18개 있어요 (D-5)');
   });
-  it('하루 한도 0회 → 분석 대신 안내 시트, 입력 유지', async () => {
-    recordUsage(); recordUsage(); recordUsage();
-    fillScenario('onion');
-    const { user } = renderApp('/simulate');
-    expect(screen.getByText(/오늘 남은 분석 0회/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '분석하기' }));
-    expect(screen.getByRole('dialog', { name: '오늘 무료 분석 3회를 모두 썼어요' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '확인' }));
-    expect(screen.getByLabelText('재료')).toHaveValue('양파');
+  it('하루 분석 횟수 제한 없음: 남은 횟수 표시 · 한도 시트 없음', () => {
+    renderApp('/simulate');
+    expect(screen.queryByText(/남은 분석/)).toBeNull();
   });
+
 });
 
 describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {

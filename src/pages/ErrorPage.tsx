@@ -23,7 +23,7 @@ export function ErrorPage() {
   if (!err || !input) return <Navigate to="/simulate" replace />;
 
   const retry = (patch = {}) => {
-    session.pending = { input: { ...input, ...patch }, countsTowardLimit: true };
+    session.pending = { input: { ...input, ...patch } };
     navigate('/simulate/analyzing', { replace: true });
   };
   const edit = () => navigate('/simulate', { replace: true });

@@ -11,7 +11,6 @@ export const KEYS = {
   draft: 'loop:v1:draft',
   decisions: 'loop:v1:decisions',
   failStreak: 'loop:v1:fail-streak',
-  usage: 'loop:v1:usage',
 } as const;
 
 type Key = (typeof KEYS)[keyof typeof KEYS];

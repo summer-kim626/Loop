@@ -41,7 +41,7 @@
 | REQ-060 | 레시피 분류(바로 가능 / 재료 필요) · meals_now | N-09 ① ③, J-01 (SCRUM-14 · 33 · 34 · 35) | `add-recipe-matching` | recipe-matching: 레시피 분류 / 지금 재료로 가능한 끼니 수 | 1.1 · 1.2 · 1.4 | `src/domain/recipes.ts` · `src/data/recipes.ts` | `src/domain/recipes.test.ts` | 구현 완료 |
 | REQ-061 | 알레르기 · 기피 · 기한 지난 재료 레시피 제외 | P-05, N-05 레드라인, J-01 (SCRUM-35 · 38) | `add-recipe-matching` | recipe-matching: 먹으면 안 되는 레시피 제외 | 1.3 | `src/domain/recipes.ts` | `src/domain/recipes.test.ts` | 구현 완료 |
 | REQ-062 | 결과 화면 레시피 두 구역 · 빈 상태 **(신규)** | F-02 SIM-03 ⑤, M-08, J-01 (SCRUM-36), figma-check D-12 | `add-recipe-matching` | recipe-matching: 결과 화면 레시피 영역 | 2.1 | `src/pages/Result.tsx` | `src/domain/engine.test.ts` · `src/pages/ui.test.tsx` | 구현 완료 |
-| REQ-070 | 하루 3회 한도 · 실패 미집계 · 00:00 초기화 · 안내 시트 | J-01 (SCRUM-72 · 22), P-08 `[확인 필요]` | `add-daily-usage-limit` | daily-usage-limit: 하루 분석 횟수 집계 / 한도 표시와 차단 | 1.1 · 1.2 · 2.1 | `src/services/usage.ts` · `src/pages/SimulateInput.tsx` | `src/services/services.test.ts` · `src/pages/ui.test.tsx` | 구현 완료 |
+| ~~REQ-070~~ | ~~하루 3회 한도 · 실패 미집계 · 00:00 초기화 · 안내 시트~~ | J-01 (SCRUM-72 · 22), P-08 `[확인 필요]` | ~~`add-daily-usage-limit`~~ (삭제) | — | — | — | — | **삭제** (2026-12-14 사용자 결정: 실제 AI API를 붙일 경우 하루 3회는 부족해 사용성이 떨어짐) |
 | REQ-080 | 소비 계획 최대 10끼 · 21일 · 저장 | N-05 Should, N-09 ③, P-07, J-01 (SCRUM-15) | `add-consumption-plan` (미생성) | | | | | 보류 (Sprint 2) |
 
 > 태스크 번호는 각 change의 `tasks.md` 기준. 모든 change의 마지막 태스크는 이 문서 갱신이다.
@@ -59,3 +59,4 @@
 | 2026-12-14 | REQ-020 · 021 · 031 · 032 · 040 · 041 · 050 · 053 · 062 | Figma 차이 유형 A 10건(D-01 · 02 · 04 ~ 07 · 10 ~ 12 · 14)을 스펙 · 설계 · 태스크에 반영(사용자 승인). 오류 코드 SIM-504 · SIM-500, 남은 끼니 = 재고 양 ÷ 1끼 사용량으로 확정. 상태 "스펙 변경 · 재구현 필요" |
 | 2026-12-14 | REQ-020 · 021 · 031 · 032 · 040 · 041 · 050 · 053 · 062 | Figma 반영 재구현: `Home.tsx` · `Header.tsx` · `SimulateInput.tsx` · `Analyzing.tsx` · `Result.tsx` · `ErrorPage.tsx`. 테스트 112개 통과, Figma 재비교 완료. 구현 중 고친 것: 기한 지난 재고에 레시피 추천이 붙던 문제(REQ-061), 재료 필요 레시피 끼니 수가 나머지 끼니를 넘던 문제, 소포장 설명을 엔진 비교 규칙(가격 있는 단위 우선)에 맞춤 |
 | 2026-12-14 | REQ-030 ~ 033 · REQ-040 ~ 046 · REQ-050 ~ 053 · REQ-060 ~ 062 | 브라우저 수동 확인(375px): 시나리오 ① · ③ 담기까지(냉장고 재료 · 확인 횟수 반영), 오류 4종과 토글 끄기, 새우 알레르기 시 새우 레시피 제외 → REQ-040 ~ 062 "구현 완료". 확인 중 고친 것: 수량 · 단위 뒤 조사 오류("30개으로", "을(를)") → `src/lib/josa.ts`, 키보드가 [분석하기]를 가리는 문제 → `visualViewport`로 버튼을 키보드 위로 올림(design 위험 대응). 실제 휴대폰 키보드 확인이 남아 REQ-030 ~ 033은 "수동 확인 대기". 테스트 119개 통과 |
+| 2026-12-14 | REQ-070 | 하루 분석 횟수 제한 삭제(사용자 결정). `add-daily-usage-limit` change 삭제, `src/services/usage.ts` · 입력 화면 "오늘 남은 분석 n회" · 한도 안내 시트 · 저장 키 `loop:v1:usage` 제거. 원본 Jira SCRUM-72는 수정하지 않음. 실제 AI API 연동 시 비용 · 남용 대응은 서버 쪽 새 change에서 다시 정한다 |
