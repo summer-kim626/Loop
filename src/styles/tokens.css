@@ -11,6 +11,7 @@
 
   /* 파생 변수 — 새 HEX를 만들지 않고 토큰을 섞는다 */
   --color-on-primary: var(--color-surface);
+  --color-on-danger: var(--color-surface);
   --color-border: color-mix(in srgb, var(--color-text-sub) 22%, var(--color-surface));
   --color-primary-soft: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
   --color-success-soft: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));

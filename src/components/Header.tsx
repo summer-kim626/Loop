@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BackIcon, BellIcon } from './Icons';
 import { DemoPanel } from './DemoPanel';
 import { FAILURE_LABEL } from '../data/types';
-import { getDemo, useStored } from '../lib/storage';
+import { getDemo, getMode, useStored } from '../lib/storage';
 
 interface Props {
   title?: string;
@@ -16,11 +16,12 @@ interface Props {
   onBell?: () => void;
 }
 
-/** 공통 헤더 (REQ-005) + 시연 패널 진입 (REQ-003 · REQ-004) */
+/** 공통 헤더 (REQ-005) + 시연 패널 · 설정 진입 (REQ-003 · REQ-004 · REQ-100 · REQ-101) */
 export function Header({ title, back, onBack, hideBack, onBell }: Props) {
   const navigate = useNavigate();
   const [demoOpen, setDemoOpen] = useState(false);
   const demo = useStored(getDemo);
+  const real = useStored(getMode) === 'real';
   return (
     <>
       <header className="header">
@@ -46,9 +47,11 @@ export function Header({ title, back, onBack, hideBack, onBell }: Props) {
           </>
         )}
         <span className="header-spacer" />
-        <button type="button" className="demo-btn" onClick={() => setDemoOpen(true)}>시연</button>
+        <button type="button" className={real ? 'demo-btn settings-btn' : 'demo-btn'} onClick={() => setDemoOpen(true)}>
+          {real ? '설정' : '시연'}
+        </button>
       </header>
-      {demo.failureEnabled && (
+      {demo.failureEnabled && !real && (
         <div className="demo-banner" role="status">오류 체험 중: {FAILURE_LABEL[demo.failureType]}</div>
       )}
       {demoOpen && <DemoPanel onClose={() => setDemoOpen(false)} />}

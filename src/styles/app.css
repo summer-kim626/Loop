@@ -302,3 +302,62 @@ button { cursor: pointer; }
 .sub-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
 .section-head .key { margin-right: 6px; vertical-align: -1px; }
 .section-head-start { justify-content: flex-start; align-items: center; }
+
+/* ===== 냉장고 · 재고 상세 (add-fridge-inventory design D2 · D10) ===== */
+.fridge-head h1 { margin: 4px 2px 0; font-size: 22px; font-weight: 800; }
+.list > li:last-child > .list-item { border-bottom: 0; }
+.lot-row {
+  width: 100%; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; border-radius: 0;
+}
+.lot-row:active { background: var(--color-primary-soft); }
+.lot-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.empty-state { display: flex; flex-direction: column; gap: 10px; text-align: center; padding: 28px 18px; }
+.empty-state p { margin: 0; }
+.empty-title { font-size: 17px; font-weight: 800; }
+.lot-title { margin: 0; font-size: 22px; font-weight: 800; }
+.lot-amount { margin: 6px 0 0; font-size: 16px; }
+.lot-amount b { font-size: 20px; }
+.facts dd.row { gap: 8px; }
+.lot-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn-danger { background: var(--color-danger); color: var(--color-on-danger); }
+.btn-danger-text { background: var(--color-surface); color: var(--color-danger); border: 1.5px solid var(--color-border); }
+.sheet-text { margin: 4px 0 8px; font-size: 16px; }
+
+/* 카드 그리드 · 재료 아이콘 (design D11 · REQ-096) */
+.lot-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lot-card {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px;
+  border: 0; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-card);
+  color: var(--color-text); font: inherit; text-align: left; cursor: pointer;
+}
+.lot-card:active { background: var(--color-primary-soft); }
+.lot-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.lot-card-name { margin-top: 6px; font-size: 16px; overflow-wrap: anywhere; }
+.lot-card-foot { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; }
+.ing-tile {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);
+  background: var(--color-primary-soft); color: var(--color-text); font-weight: 800;
+}
+.ing-tile-md { width: 48px; height: 48px; font-size: 20px; }
+.ing-tile-md img { width: 32px; height: 32px; }
+.ing-tile-lg { width: 64px; height: 64px; font-size: 26px; border-radius: var(--radius-md); }
+.ing-tile-lg img { width: 44px; height: 44px; }
+.lot-head { gap: 14px; }
+.shelf-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--color-muted-soft); overflow: hidden; }
+.shelf-bar > span { display: block; height: 100%; border-radius: 3px; }
+.shelf-danger > span { background: var(--color-danger); }
+.shelf-warning > span { background: var(--color-warning); }
+.shelf-muted > span { background: var(--color-text-sub); }
+
+/* 설정 · 데이터 백업 (data-backup design D3 · D9) */
+.demo-btn.settings-btn { border-style: solid; border-color: var(--color-text-sub); color: var(--color-text); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.storage-alert {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70;
+  width: min(416px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-card);
+}
+.storage-alert > span { flex: 1; }

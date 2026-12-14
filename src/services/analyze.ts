@@ -1,5 +1,5 @@
 import { today } from '../lib/clock';
-import { getDemo, getInventory, getLogs, getProfile } from '../lib/storage';
+import { getDemo, getInventory, getLogs, getProfile, isRealMode } from '../lib/storage';
 import { getIngredient, findExactIngredient } from '../data/ingredients';
 import { mealsNowCalculator } from '../domain/recipes';
 import { simulate, type SimulationInput, type SimulationResult } from '../domain/simulate';
@@ -88,7 +88,8 @@ export async function analyze(rawInput: SimulationInput, opts: AnalyzeOptions = 
     ingredientId: rawInput.ingredientId ?? findExactIngredient(rawInput.name)?.id ?? null,
   };
   const demo = getDemo();
-  const injected = demo.failureEnabled ? demo.failureType : null;
+  // 내 냉장고 모드에서는 시연 오류 주입을 무시한다 (REQ-101)
+  const injected = demo.failureEnabled && !isRealMode() ? demo.failureType : null;
 
   const work = async (): Promise<AnalyzeOutcome> => {
     if (injected === 'timeout') {

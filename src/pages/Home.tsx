@@ -5,7 +5,7 @@ import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import type { InventoryLot, Profile, ConsumptionLog } from '../data/types';
 import { expiringLots } from '../domain/expiry';
-import { resolvePortion } from '../domain/portion';
+import { freshKinds, lotMeals } from '../domain/inventory';
 import { matchRecipes } from '../domain/recipes';
 import { diffDays, today } from '../lib/clock';
 import { getInventory, getLogs, getProfile, useStored } from '../lib/storage';
@@ -17,10 +17,8 @@ export const SAVED_AMOUNT_EXAMPLE = 12400;
 
 /** 임박 재료 보조 줄: 남은 양 n끼 · 추천 레시피 (REQ-021 · D-04) */
 export function lotHint(lot: InventoryLot, inventory: InventoryLot[], profile: Profile, logs: ConsumptionLog[], t: string): string {
-  const ing = getIngredient(lot.ingredientId);
-  if (!ing) return '';
-  const portion = resolvePortion(ing, profile, logs, t).portionBase;
-  const meals = Math.max(1, Math.floor(lot.quantityBase / portion + 1e-6));
+  if (!getIngredient(lot.ingredientId)) return '';
+  const meals = lotMeals(lot, profile, logs, t);
   // 기한 지난 재고로는 레시피를 추천하지 않는다 (REQ-061 · P-05)
   const recipe = diffDays(t, lot.expiresAt) < 0 ? undefined
     : matchRecipes(lot.ingredientId, lot.quantityBase, inventory, profile, t).ready[0];
@@ -37,7 +35,7 @@ export function Home() {
   const logs = useStored(getLogs);
   const t = today();
   const expiring = expiringLots(inventory, t);
-  const kinds = new Set(inventory.filter((l) => diffDays(t, l.expiresAt) >= 0).map((l) => l.ingredientId)).size;
+  const kinds = freshKinds(inventory, t);
   const goSimulate = () => navigate('/simulate', { state: { focusName: true } });
 
   return (
@@ -62,7 +60,7 @@ export function Home() {
         <section aria-labelledby="metrics-title" className="stack">
           <h2 id="metrics-title" className="section-title">이번 주 요약</h2>
           <div className="metrics">
-            <button type="button" className="metric" onClick={() => toast(COMING_SOON)}>
+            <button type="button" className="metric" onClick={() => navigate('/fridge')}>
               <b>{kinds}</b><span>냉장고 재료</span>
             </button>
             <button type="button" className="metric" onClick={() => toast(COMING_SOON)}>
@@ -77,7 +75,7 @@ export function Home() {
         <section aria-labelledby="expiring-title" className="stack">
           <div className="row between">
             <h2 id="expiring-title" className="section-title">기한이 얼마 안 남았어요</h2>
-            <button type="button" className="link-btn" onClick={() => toast(COMING_SOON)}>냉장고 전체 보기</button>
+            <button type="button" className="link-btn" onClick={() => navigate('/fridge')}>냉장고 전체 보기</button>
           </div>
           <div className="card">
             {expiring.length === 0 ? (
@@ -87,7 +85,8 @@ export function Home() {
                 {expiring.map(({ lot, badge }) => {
                   const name = getIngredient(lot.ingredientId)?.name ?? lot.ingredientId;
                   return (
-                    <li key={lot.id} className="list-item">
+                    <li key={lot.id}>
+                      <button type="button" className="list-item lot-row" onClick={() => navigate(`/fridge/${lot.id}`)}>
                       <span className="lot-avatar" aria-hidden="true">{name.slice(0, 1)}</span>
                       <span className="lot-body">
                         <b>{name}</b>
@@ -95,6 +94,7 @@ export function Home() {
                         <span className="lot-hint small muted">{lotHint(lot, inventory, profile, logs, t)}</span>
                       </span>
                       <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
+                      </button>
                     </li>
                   );
                 })}

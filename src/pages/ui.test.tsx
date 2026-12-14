@@ -2,12 +2,15 @@ import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
-import { KEYS, getDemo, getInventory, setDemo, setInventory } from '../lib/storage';
+import { KEYS, getBackupMeta, getDemo, getInventory, getLogs, getMode, setBackupMeta, setDemo, setInventory, setMode, setProfile } from '../lib/storage';
+import { buildBackup } from '../services/backup';
+import { recordDecision } from '../services/decisions';
 import { TIMEOUT_MS } from '../services/analyze';
 import { saveDraft, EMPTY_DRAFT } from '../services/draft';
 import { getScenario } from '../data/scenarios';
 import { applyScenario } from '../services/scenario';
-import { lot, TODAY } from '../test/fixtures';
+import { lot, profile, TODAY } from '../test/fixtures';
+import { addDays } from '../lib/clock';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -72,6 +75,144 @@ describe('시연 패널 (REQ-003, REQ-004)', () => {
     await user.click(screen.getByRole('button', { name: '되돌리기' }));
     expect(getDemo().failureEnabled).toBe(false);
     expect(getInventory().some((l) => l.id === 'seed-egg')).toBe(true);
+  });
+});
+
+describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
+  const openPanel = async (user: ReturnType<typeof renderApp>['user'], name = '시연') =>
+    user.click(screen.getByRole('button', { name }));
+  const backupFile = (v: unknown, name = 'loop-backup.json') => new File([JSON.stringify(v)], name, { type: 'application/json' });
+
+  it('빈 냉장고로 시작 → 빈 냉장고 · 이번 주 0회 · 설정 버튼 · 유지', async () => {
+    recordDecision('r1', 'egg', 'skip', 'skip');
+    const { user } = renderApp('/fridge');
+    await openPanel(user);
+    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
+    await user.click(screen.getByRole('button', { name: '빈 냉장고로 시작' }));
+    expect(screen.getByRole('dialog', { name: '설정' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '닫기' }));
+    expect(screen.getByText('냉장고가 비어 있어요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '설정' })).toBeInTheDocument();
+    expect(localStorage.getItem(KEYS.mode)).toBe('"real"');
+  });
+
+  it('지금 데이터 그대로 쓰기 · 전환 취소', async () => {
+    setInventory([lot('egg', 10, 3), lot('milk', 1000, 2), lot('tofu', 1, 1)]);
+    const { user } = renderApp('/');
+    await openPanel(user);
+    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(getMode()).toBe('demo');
+    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
+    await user.click(screen.getByRole('button', { name: '지금 데이터 그대로 쓰기' }));
+    expect(getMode()).toBe('real');
+    expect(getInventory()).toHaveLength(3);
+  });
+
+  it('내 냉장고 모드: 시연 도구 숨김 · 오류 체험 띠 없음 · 시연 모드로 바꿔도 데이터 유지', async () => {
+    setInventory([lot('egg', 10, 3)]);
+    setDemo({ failureEnabled: true, failureType: 'timeout' });
+    setMode('real');
+    const { user } = renderApp('/');
+    expect(screen.queryByText(/오류 체험 중/)).toBeNull();
+    await openPanel(user, '설정');
+    expect(screen.queryByRole('heading', { name: '예시 데이터 채우기' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /오류 Fallback 체험/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '처음 상태로 되돌리기' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '시연 모드로 바꾸기' }));
+    expect(screen.getByText(/시연 도구가 내 데이터를 바꿀 수 있어요/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: '시연 모드로 바꾸기' }).at(-1)!);
+    expect(getMode()).toBe('demo');
+    expect(getInventory()).toHaveLength(1);
+  });
+
+  it('내려받기: 파일 이름 · 내용 · 마지막 백업 오늘', async () => {
+    setInventory([lot('egg', 10, 3), lot('milk', 1000, 2)]);
+    recordDecision('r1', 'egg', 'skip', 'skip');
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:test'; });
+    URL.revokeObjectURL = vi.fn();
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicks.push(this.download); });
+    const { user } = renderApp('/');
+    await openPanel(user);
+    expect(screen.getByText(/마지막 백업: 아직 없어요/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '백업 파일 내려받기' }));
+    expect(clicks).toEqual([`loop-backup-${TODAY}.json`]);
+    const file = JSON.parse(await blobs[0].text());
+    expect(file.schemaVersion).toBe(1);
+    expect(file.data.inventory).toHaveLength(2);
+    expect(file.data.decisions).toHaveLength(1);
+    expect(screen.getByText(/마지막 백업: 오늘/)).toBeInTheDocument();
+    expect(screen.getByText('백업 파일을 내려받았어요')).toBeInTheDocument();
+  });
+
+  it('불러오기: 미리보기 → 취소 · 확인', async () => {
+    setInventory([lot('egg', 10, 3), lot('milk', 1000, 2), lot('tofu', 1, 1)]);
+    const backup = buildBackup();
+    setInventory(Array.from({ length: 8 }, (_, i) => ({ ...lot('onion', 100, i), id: `o${i}` })));
+    const { user } = renderApp('/');
+    await openPanel(user);
+    const input = screen.getByLabelText('백업 파일 선택');
+    await user.upload(input, backupFile(backup));
+    expect(await screen.findByText(/재고 3건 · 소비 이력 \d+건 · 결정 기록 0건/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: '취소' }).at(-1)!);
+    expect(getInventory()).toHaveLength(8);
+    await user.upload(input, backupFile(backup));
+    await user.click(await screen.findByRole('button', { name: '파일 내용으로 바꾸기' }));
+    expect(getInventory()).toHaveLength(3);
+    expect(getMode()).toBe('real');
+    expect(screen.getByText('백업을 불러왔어요')).toBeInTheDocument();
+  });
+
+  it('불러오기 오류: 다른 파일 · 손상 · 새 버전 → 데이터 그대로', async () => {
+    setInventory([lot('egg', 10, 3)]);
+    const good = buildBackup();
+    const { user } = renderApp('/');
+    await openPanel(user);
+    const input = screen.getByLabelText('백업 파일 선택');
+    await user.upload(input, backupFile({ hello: 'world' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Loop 백업 파일이 아니에요');
+    const broken = { ...good, data: { ...good.data, inventory: [{ ...good.data.inventory[0], quantityBase: undefined }] } };
+    await user.upload(input, backupFile(broken));
+    expect(await screen.findByText('파일 내용이 손상됐어요')).toBeInTheDocument();
+    await user.upload(input, backupFile({ ...good, schemaVersion: 2 }));
+    expect(await screen.findByText('더 새 버전의 Loop에서 만든 파일이에요')).toBeInTheDocument();
+    expect(getInventory()).toHaveLength(1);
+    expect(getMode()).toBe('demo');
+  });
+
+  it('백업 권유 · 보관 요청 결과', async () => {
+    setInventory([lot('egg', 10, 3)]);
+    setMode('real');
+    setBackupMeta({ lastExportAt: new Date(Date.parse(`${TODAY}T03:00:00Z`) - 8 * 86_400_000).toISOString(), persist: 'granted' });
+    const { user } = renderApp('/');
+    await openPanel(user, '설정');
+    expect(screen.getByText(/마지막 백업이 오래됐어요/)).toBeInTheDocument();
+    expect(screen.getByText(/마지막 백업: 8일 전/)).toBeInTheDocument();
+    expect(screen.getByText('브라우저가 데이터를 지우지 않도록 요청했어요')).toBeInTheDocument();
+  });
+
+  it('보관 요청: 내 냉장고 모드로 바꿀 때 persist를 부른다', async () => {
+    const persist = vi.fn().mockResolvedValue(true);
+    Object.defineProperty(navigator, 'storage', { value: { persist }, configurable: true });
+    const { user } = renderApp('/');
+    await openPanel(user);
+    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
+    await user.click(screen.getByRole('button', { name: '빈 냉장고로 시작' }));
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('브라우저가 데이터를 지우지 않도록 요청했어요')).toBeInTheDocument();
+    expect(getBackupMeta().persist).toBe('granted');
+    Object.defineProperty(navigator, 'storage', { value: undefined, configurable: true });
+  });
+
+  it('저장 실패 안내', async () => {
+    const { user } = renderApp('/fridge/seed-egg');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+    await user.click(screen.getByRole('button', { name: '빼기' }));
+    expect(await screen.findByText('저장하지 못했어요. 백업 파일을 내려받아 두세요')).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });
 
@@ -373,7 +514,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(screen.getByLabelText('재료')).toHaveFocus();
     expect(screen.getByRole('heading', { name: '무엇을 살지 고민 중인가요?' })).toBeInTheDocument();
   });
-  it('홈: 임박 재료 보조 줄 남은 양 n끼 · 추천 레시피, 냉장고 전체 보기 준비 중', async () => {
+  it('홈: 임박 재료 보조 줄 남은 양 n끼 · 추천 레시피, 냉장고 전체 보기 → 냉장고 (REQ-095)', async () => {
     const { user } = renderApp('/');
     const items = screen.getAllByRole('listitem');
     expect(items.some((li) => /남은 양 \d+끼/.test(li.textContent ?? ''))).toBe(true);
@@ -382,7 +523,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(spinach).toHaveTextContent('기한 지남');
     expect(spinach.textContent).not.toMatch(/쓰기 좋아요/);
     await user.click(screen.getByRole('button', { name: '냉장고 전체 보기' }));
-    expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
   });
   it('입력: 사전 밖 재료는 수량 · 단위 입력란이 바로 보임', async () => {
     const { user } = renderApp('/simulate');
@@ -451,5 +592,291 @@ describe('모바일 키보드 (add-purchase-input 3.1)', () => {
     await act(async () => { vv.height = 812; vv.dispatchEvent(new Event('resize')); });
     expect(bar.style.bottom).toBe('');
     Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
+  });
+});
+
+describe('냉장고 목록 (REQ-090 · REQ-091)', () => {
+  const rowNames = () => within(screen.getByRole('list', { name: '재고 목록' })).getAllByRole('button').map((b) => b.textContent);
+
+  it('기한 순 전체 목록 · 재료 n종 · 7일 넘는 재료도 D-n', () => {
+    setInventory([lot('kimchi', 1000, 30), lot('egg', 18, 5), lot('spinach', 200, -1), lot('tofu', 1, 1)]);
+    renderApp('/fridge');
+    expect(screen.getByText('재료 3종')).toBeInTheDocument();
+    const rows = rowNames();
+    expect(rows).toHaveLength(4);
+    ['시금치', '두부', '계란', '김치'].forEach((n, i) => expect(rows[i]).toContain(n));
+    ['기한 지남', 'D-1', 'D-5', 'D-30'].forEach((b, i) => expect(rows[i]).toContain(b));
+    expect(rows[2]).toContain('냉장');
+  });
+
+  it('같은 재료 두 번 산 경우 두 줄', () => {
+    setInventory([{ ...lot('egg', 30, 9), displayLabel: '30개' }, { ...lot('egg', 10, 2), displayLabel: '10개' }]);
+    renderApp('/fridge');
+    const rows = rowNames();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('10개');
+    expect(rows[1]).toContain('30개');
+  });
+
+  it('기한 임박 · 기한 지남 필터, 결과 없음 문구', async () => {
+    setInventory([lot('spinach', 200, -1), lot('tofu', 1, 1), lot('milk', 1000, 3), lot('egg', 18, 5)]);
+    const { user } = renderApp('/fridge');
+    await user.click(screen.getByRole('button', { name: '기한 임박 2' }));
+    expect(screen.getByRole('button', { name: '기한 임박 2' })).toHaveAttribute('aria-pressed', 'true');
+    let rows = rowNames();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('두부');
+    expect(rows[1]).toContain('우유');
+    await user.click(screen.getByRole('button', { name: '기한 지남 1' }));
+    rows = rowNames();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('시금치');
+
+    act(() => setInventory([lot('egg', 18, 5)]));
+    await user.click(screen.getByRole('button', { name: '기한 지남 0' }));
+    expect(screen.getByText('기한이 지난 재료가 없어요')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '기한 임박 0' }));
+    expect(screen.getByText('기한이 3일 안에 오는 재료가 없어요')).toBeInTheDocument();
+  });
+
+  it('재고 없음 → 안내 · 사기 전 확인 이동', async () => {
+    setInventory([]);
+    const { user } = renderApp('/fridge');
+    expect(screen.getByText('냉장고가 비어 있어요')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '재고 필터' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '사기 전 확인하러 가기' }));
+    expect(screen.getByLabelText('재료')).toBeInTheDocument();
+  });
+
+  it('카드: 계란 아이콘은 장식, 두부는 첫 글자, 막대는 낭독 제외 · 비율 (REQ-090 · REQ-096)', () => {
+    const egg = { ...lot('egg', 18, 4), purchasedAt: addDays(TODAY, -6) };
+    setInventory([egg, lot('tofu', 1, 1), lot('spinach', 200, -1)]);
+    renderApp('/fridge');
+    const cards = within(screen.getByRole('list', { name: '재고 목록' })).getAllByRole('button');
+    const eggCard = cards.find((c) => c.textContent?.includes('계란'))!;
+    const tile = eggCard.querySelector('[data-ingredient-icon]')!;
+    expect(tile).toHaveAttribute('data-ingredient-icon', 'image');
+    expect(tile).toHaveAttribute('aria-hidden', 'true');
+    expect(tile.querySelector('img')).toHaveAttribute('alt', '');
+    expect(eggCard.querySelector('.shelf-bar')).toHaveAttribute('aria-hidden', 'true');
+    expect(eggCard.querySelector('.shelf-bar')).toHaveAttribute('data-pct', '40');
+    const tofuTile = cards.find((c) => c.textContent?.includes('두부'))!.querySelector('[data-ingredient-icon]')!;
+    expect(tofuTile).toHaveAttribute('data-ingredient-icon', 'letter');
+    expect(tofuTile).toHaveTextContent('두');
+    expect(cards.find((c) => c.textContent?.includes('시금치'))!.querySelector('.shelf-bar')).toHaveAttribute('data-pct', '0');
+  });
+
+  it('상세 머리에 큰 아이콘', () => {
+    setInventory([lot('egg', 18, 5)]);
+    renderApp('/fridge/t-egg-5-18');
+    expect(document.querySelector('.ing-tile-lg[data-ingredient-icon="image"]')).not.toBeNull();
+  });
+
+  it('줄을 누르면 상세', async () => {
+    setInventory([lot('egg', 18, 5)]);
+    const { user } = renderApp('/fridge');
+    await user.click(screen.getByRole('button', { name: /계란/ }));
+    expect(screen.getByRole('heading', { name: '계란' })).toBeInTheDocument();
+  });
+});
+
+describe('재고 상세 (REQ-092)', () => {
+  it('상세 정보: 양 · 남은 끼니 · 신선도 · 예상 기한 · 보관 · 구매일', () => {
+    setInventory([{ ...lot('egg', 18, 5), displayLabel: '18개' }]);
+    renderApp('/fridge/t-egg-5-18');
+    expect(screen.getByText('18개')).toBeInTheDocument();
+    expect(screen.getByText(/남은 양 \d+끼/)).toBeInTheDocument();
+    expect(screen.getByText('여유 있어요')).toBeInTheDocument();
+    expect(screen.getByText('D-5')).toBeInTheDocument();
+    expect(screen.getByText('예상')).toBeInTheDocument();
+    expect(screen.getByText('보관 방법별 평균 기한으로 계산했어요')).toBeInTheDocument();
+    expect(screen.getByText('냉장')).toBeInTheDocument();
+    expect(screen.getByText('구매일')).toBeInTheDocument();
+  });
+
+  it('사용자가 정한 기한은 예상 표시 없음', () => {
+    setInventory([{ ...lot('tofu', 1, 2), expiryUserSet: true }]);
+    renderApp('/fridge/t-tofu-2-1');
+    expect(screen.queryByText('예상')).not.toBeInTheDocument();
+    expect(screen.getByText('곧 먹어야 해요')).toBeInTheDocument();
+  });
+
+  it('활용 레시피 최대 3개, 누르면 준비 중', async () => {
+    setInventory([lot('egg', 18, 5), lot('onion', 1000, 10), lot('green_onion', 300, 4), lot('tofu', 1, 3), lot('kimchi', 1000, 30)]);
+    const { user } = renderApp('/fridge/t-egg-5-18');
+    const list = within(screen.getByRole('region', { name: '바로 만들 수 있는 레시피' })).getAllByRole('button');
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.length).toBeLessThanOrEqual(3);
+    expect(list[0].textContent).toMatch(/\d+분/);
+    await user.click(list[0]);
+    expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
+  });
+
+  it('레시피 없음 문구 · 알레르기 재료 레시피 제외', () => {
+    setInventory([lot('egg', 18, 5), lot('onion', 1000, 10), lot('green_onion', 300, 4), lot('tofu', 1, 3), lot('kimchi', 1000, 30)]);
+    setProfile(profile({ allergies: ['계란'] }));
+    renderApp('/fridge/t-egg-5-18');
+    expect(screen.getByText('지금 재고로 바로 만들 수 있는 레시피가 없어요')).toBeInTheDocument();
+  });
+
+  it('기한 지난 재료: 레시피 대신 정리 안내, 먹어도 된다는 문구 없음 (P-05)', () => {
+    setInventory([lot('spinach', 200, -1), lot('egg', 18, 5)]);
+    renderApp('/fridge/t-spinach--1-200');
+    expect(screen.getAllByText('기한 지남').length).toBeGreaterThan(0);
+    expect(screen.getByRole('note')).toHaveTextContent('소비기한이 지났어요. 상태를 확인하고 정리해 주세요');
+    expect(screen.queryByRole('region', { name: '바로 만들 수 있는 레시피' })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/먹어도/);
+  });
+
+  it('없는 재고 → 안내 · 냉장고로 돌아가기', async () => {
+    setInventory([lot('egg', 18, 5)]);
+    const { user } = renderApp('/fridge/nope');
+    expect(screen.getByText('재료를 찾을 수 없어요')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '냉장고로 돌아가기' }));
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+  });
+});
+
+describe('재고 수정 (REQ-093)', () => {
+  const onion = { ...lot('onion', 1000, 20), displayLabel: '1kg' };
+  const sheet = () => within(screen.getByRole('dialog', { name: '재고 수정' }));
+
+  it('양 고치기 → 표시 · 끼니 갱신, 저장 안내', async () => {
+    setInventory([onion]);
+    const { user } = renderApp(`/fridge/${onion.id}`);
+    const before = screen.getByText(/남은 양 \d+끼/).textContent;
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    await user.clear(sheet().getByLabelText('양 (g)'));
+    await user.type(sheet().getByLabelText('양 (g)'), '600');
+    await user.click(sheet().getByRole('button', { name: '저장' }));
+    expect(screen.getByText('600g')).toBeInTheDocument();
+    expect(screen.getByText(/남은 양 \d+끼/).textContent).not.toBe(before);
+    expect(screen.getByText('저장했어요')).toBeInTheDocument();
+    expect(getInventory()[0]).toMatchObject({ quantityBase: 600, displayLabel: '600g' });
+  });
+
+  it('기한 직접 고치기 → 예상 표시 사라짐', async () => {
+    setInventory([lot('tofu', 1, 1)]);
+    const { user } = renderApp('/fridge/t-tofu-1-1');
+    expect(screen.getByText('예상')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    const date = sheet().getByLabelText('소비기한');
+    await user.clear(date);
+    await user.type(date, addDays(TODAY, 3));
+    await user.click(sheet().getByRole('button', { name: '저장' }));
+    expect(screen.queryByText('예상')).not.toBeInTheDocument();
+    expect(getInventory()[0]).toMatchObject({ expiresAt: addDays(TODAY, 3), expiryUserSet: true });
+  });
+
+  it('보관 방법 바꾸기: 자동 기한은 다시 계산, 사용자 기한은 유지, 가이드 없으면 안내', async () => {
+    const pork = { ...lot('pork', 400, 1), id: 'pork' };
+    const tofuUser = { ...lot('tofu', 1, 2), id: 'tofu-user', expiryUserSet: true };
+    const tofuAuto = { ...lot('tofu', 1, 2), id: 'tofu-auto' };
+    setInventory([pork, tofuUser, tofuAuto]);
+    const { user, unmount } = renderApp('/fridge/pork');
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    await user.click(sheet().getByRole('button', { name: '냉동' }));
+    expect(sheet().getByLabelText('소비기한')).toHaveValue(addDays(pork.purchasedAt, 90));
+    unmount();
+
+    const r2 = renderApp('/fridge/tofu-user');
+    await r2.user.click(screen.getByRole('button', { name: '수정' }));
+    await r2.user.click(sheet().getByRole('button', { name: '냉동' }));
+    expect(sheet().getByLabelText('소비기한')).toHaveValue(tofuUser.expiresAt);
+    expect(sheet().queryByText(/평균 기한 정보가 없어요/)).not.toBeInTheDocument();
+    r2.unmount();
+
+    const r3 = renderApp('/fridge/tofu-auto');
+    await r3.user.click(screen.getByRole('button', { name: '수정' }));
+    await r3.user.click(sheet().getByRole('button', { name: '냉동' }));
+    expect(sheet().getByLabelText('소비기한')).toHaveValue(tofuAuto.expiresAt);
+    expect(sheet().getByText('이 보관 방법의 평균 기한 정보가 없어요. 소비기한을 직접 확인해 주세요')).toBeInTheDocument();
+  });
+
+  it('잘못된 값: 비우면 저장 불가, 0이면 삭제 안내', async () => {
+    setInventory([onion]);
+    const { user } = renderApp(`/fridge/${onion.id}`);
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    await user.clear(sheet().getByLabelText('양 (g)'));
+    expect(sheet().getByRole('button', { name: '저장' })).toBeDisabled();
+    await user.type(sheet().getByLabelText('양 (g)'), '0');
+    expect(sheet().getByRole('button', { name: '저장' })).toBeDisabled();
+    expect(sheet().getByText('다 먹었다면 [삭제]를 눌러 주세요')).toBeInTheDocument();
+  });
+
+  it('수정 취소: 닫으면 그대로', async () => {
+    setInventory([onion]);
+    const { user } = renderApp(`/fridge/${onion.id}`);
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    await user.clear(sheet().getByLabelText('양 (g)'));
+    await user.type(sheet().getByLabelText('양 (g)'), '5');
+    await user.click(sheet().getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('1kg')).toBeInTheDocument();
+    expect(getInventory()[0].quantityBase).toBe(1000);
+  });
+});
+
+describe('재고 삭제 (REQ-094)', () => {
+  const eggA = { ...lot('egg', 10, 2), displayLabel: '10개' };
+  const eggB = { ...lot('egg', 30, 9), displayLabel: '30개' };
+
+  it('삭제 → 냉장고로 이동 · 안내 · 한 줄만 남음 · 소비 이력 그대로', async () => {
+    setInventory([eggA, eggB]);
+    const logsBefore = getLogs().length;
+    const { user } = renderApp(`/fridge/${eggA.id}`);
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+    const dlg = within(screen.getByRole('dialog', { name: '냉장고에서 빼기' }));
+    expect(dlg.getByText('계란 10개를 냉장고에서 뺄까요?')).toBeInTheDocument();
+    await user.click(dlg.getByRole('button', { name: '빼기' }));
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+    expect(screen.getByText('냉장고에서 뺐어요')).toBeInTheDocument();
+    const rows = within(screen.getByRole('list', { name: '재고 목록' })).getAllByRole('button');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('30개');
+    expect(getLogs().length).toBe(logsBefore);
+  });
+
+  it('삭제 취소 → 그대로', async () => {
+    setInventory([eggA, eggB]);
+    const { user } = renderApp(`/fridge/${eggA.id}`);
+    await user.click(screen.getByRole('button', { name: '삭제' }));
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '계란' })).toBeInTheDocument();
+    expect(getInventory()).toHaveLength(2);
+  });
+});
+
+describe('냉장고 진입 경로 (REQ-095)', () => {
+  const nav = () => within(screen.getByRole('navigation', { name: '하단 메뉴' }));
+
+  it('냉장고 탭 → 냉장고, 탭 강조', async () => {
+    const { user } = renderApp('/');
+    await user.click(nav().getByRole('button', { name: /냉장고/ }));
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+    expect(nav().getByRole('button', { name: /냉장고/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('홈 냉장고 재료 지표 → 냉장고', async () => {
+    const { user } = renderApp('/');
+    await user.click(screen.getByRole('button', { name: /냉장고 재료/ }));
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+  });
+
+  it('홈 임박 재료 → 상세, 냉장고 탭 강조, 뒤로 가기 → 냉장고', async () => {
+    setInventory([lot('tofu', 1, 1), lot('egg', 18, 5)]);
+    const { user } = renderApp('/');
+    await user.click(within(screen.getByRole('region', { name: '기한이 얼마 안 남았어요' })).getAllByRole('button', { name: /두부/ })[0]);
+    expect(screen.getByRole('heading', { name: '두부' })).toBeInTheDocument();
+    expect(nav().getByRole('button', { name: /냉장고/ })).toHaveAttribute('aria-current', 'page');
+    await user.click(screen.getByRole('button', { name: '뒤로가기' }));
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+  });
+
+  it('레시피 · 마이 탭과 아낀 금액 지표는 여전히 준비 중', async () => {
+    const { user } = renderApp('/');
+    await user.click(nav().getByRole('button', { name: /마이/ }));
+    expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
   });
 });
