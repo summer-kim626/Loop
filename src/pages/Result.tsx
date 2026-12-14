@@ -93,7 +93,7 @@ export function Result() {
   return (
     <>
       <Header title="분석 결과" back="/simulate" />
-      <main className="page with-cta">
+      <main className="page with-cta result">
         {shown.lowConfidence && (
           <div className="notice notice-warning" role="status"><InfoIcon /> 간단한 결과만 보여 드려요. 판정과 숫자는 계산값이에요.</div>
         )}
@@ -105,84 +105,77 @@ export function Result() {
           </section>
         )}
 
-        {/* ② 판정 카드 */}
-        <section className={`card verdict-card ${r.verdict}`} aria-labelledby="verdict-title">
+        {/* ② 답 — 판정 패널 (design D10) */}
+        <section className={`answer answer-${r.verdict}`} aria-labelledby="verdict-title">
           <div className="row between">
             <span className={`badge badge-${TONE[r.verdict]}`}>{VERDICT_LABEL[r.verdict]}</span>
-            <span className="muted small">{r.ingredientName} {r.quantityLabel}</span>
-          </div>
-          <div className="meals-hero">
-            <b>{c.meals_total}끼</b>
-            <span>{euroRo(`${r.ingredientName} ${r.quantityLabel}`)} 만들 수 있어요</span>
+            <span className="answer-item">{r.ingredientName} {r.quantityLabel}</span>
           </div>
           <h1 id="verdict-title" className="verdict-title">
             {r.verdict === 'buy' && '그대로 사도 좋아요'}
             {r.verdict === 'reduce' && (r.recommended ? `${r.recommended.label}만 사는 게 좋아요` : '양을 줄이는 게 좋아요')}
             {r.verdict === 'skip' && '이번엔 사지 않아도 돼요'}
           </h1>
+          <div className="meals-hero">
+            <b>{c.meals_total}끼</b>
+            <span>{euroRo(`${r.ingredientName} ${r.quantityLabel}`)} 만들 수 있어요</span>
+          </div>
+          {c.meals_now !== null && c.meals_total > 0 && <MealBlocks now={c.meals_now} total={c.meals_total} />}
           <ul className="reasons">{r.reasons.map((s) => <li key={s}>{s}</li>)}</ul>
-          {c.meals_now !== null && c.meals_total > 0 && (
-            <div className="meter">
-              <div className="meter-row"><span>지금 냉장고 재료</span><b>{c.meals_now} / {c.meals_total}끼</b></div>
-              <div className="meter-track" role="meter" aria-label="지금 냉장고 재료로 가능한 끼니"
-                aria-valuemin={0} aria-valuemax={c.meals_total} aria-valuenow={c.meals_now}
-                aria-valuetext={`${c.meals_total}끼 중 ${c.meals_now}끼`}>
-                <div className="meter-fill" style={{ width: `${Math.round((c.meals_now / c.meals_total) * 100)}%` }} />
-              </div>
-            </div>
-          )}
           <p className="estimate"><InfoIcon /> 끼니 수와 소비기한은 추정값이에요</p>
+        </section>
+
+        {/* 결정 — 카드 밖 세그먼트 (REQ-042) */}
+        <section className="decide" aria-labelledby="decide-title">
+          <h2 id="decide-title" className="section-title">어떻게 할까요?</h2>
           <div className="decisions" role="group" aria-label="내 결정">
             {CHOICES.map((ch) => (
               <button key={ch.verdict} type="button" className="decision" aria-pressed={choice === ch.verdict}
                 onClick={() => { recordDecision(shown.resultId, r.ingredientId, r.verdict, ch.verdict); toast('결정을 기록했어요'); }}>
                 {ch.label}
-                {choice === ch.verdict && <CheckIcon width={18} height={18} />}
+                {choice === ch.verdict && <CheckIcon width={14} height={14} aria-hidden />}
               </button>
             ))}
           </div>
-          {choice && <p className="small muted" style={{ margin: '8px 0 0' }} role="status">결정을 기록했어요</p>}
-          <p className="small muted" style={{ margin: '8px 0 0' }}>고른 내용은 '확인 후 결정'으로 기록돼요</p>
+          {choice && <p className="decide-done" role="status"><CheckIcon width={16} height={16} aria-hidden /> 결정을 기록했어요</p>}
+          <p className="small muted decide-note">고른 내용은 '확인 후 결정'으로 기록돼요</p>
         </section>
 
-        {/* ③ 근거 지표 */}
+        {/* ③ 근거 + ④ 소포장 비교 */}
         <section className="card" aria-labelledby="basis-title">
           <div className="row between">
             <h2 id="basis-title" className="card-title" style={{ margin: 0 }}>이렇게 계산했어요</h2>
             {r.basis.averageBased && <span className="badge badge-muted">1인 가구 평균 기준</span>}
           </div>
-          <div className="stat-grid" style={{ marginTop: 10 }}>
-            <div className="stat"><b>{c.meals_total}끼</b><span>총 끼니 수</span></div>
-            <div className="stat"><b>{c.expiry_days}일</b><span>소비기한 ({STORAGE_LABEL[ing.defaultStorage]})</span></div>
-            <div className="stat"><b>{formatBase(c.leftover, ing.baseUnit)}</b><span>기한에 남는 양</span></div>
-            {c.meals_now !== null && <div className="stat"><b>{c.meals_now}끼</b><span>지금 재료로 바로</span></div>}
-            {c.cost_per_meal !== null && <div className="stat"><b>{won(c.cost_per_meal)}</b><span>실제 한 끼당 가격</span></div>}
-          </div>
+          <dl className="facts">
+            <div><dt>총 끼니 수</dt><dd>{c.meals_total}끼</dd></div>
+            <div><dt>소비기한 ({STORAGE_LABEL[ing.defaultStorage]})</dt><dd>{c.expiry_days}일</dd></div>
+            <div><dt>기한에 남는 양</dt><dd>{formatBase(c.leftover, ing.baseUnit)}</dd></div>
+            {c.cost_per_meal !== null && <div><dt>실제 한 끼당 가격</dt><dd><b>{won(c.cost_per_meal)}</b></dd></div>}
+          </dl>
           {r.basis.averageWeightUnit && <p className="field-hint" style={{ marginTop: 8 }}>{r.quantityLabel}은 평균 무게 기준이에요</p>}
           <div className="basis-row">
             <span>주 {r.basis.weeklyHomeMeals}회 집밥 · 1끼 {formatBase(r.basis.portionBase, ing.baseUnit)} 기준</span>
             <button type="button" className="link-btn" onClick={() => setEditOpen(true)}>수정</button>
           </div>
-        </section>
-
-        {/* ④ 소포장 비교 */}
-        {c.small_pack && c.cost_per_meal !== null && (
-          <section className="card" aria-labelledby="sp-title">
-            <h2 id="sp-title" className="card-title">한 끼당 가격 비교</h2>
-            <div className="compare">
-              <div className={`compare-item${!c.small_pack.recommended ? ' best' : ''}`}>
-                <span className="small muted">{r.quantityLabel}</span>
-                <b style={{ display: 'block' }}>{won(c.cost_per_meal)}</b>
-                {!c.small_pack.recommended && <span className="badge badge-success">추천</span>}
-              </div>
-              <div className={`compare-item${c.small_pack.recommended ? ' best' : ''}`}>
-                <span className="small muted">{c.small_pack.label} 소포장</span>
-                <b style={{ display: 'block' }}>{won(c.small_pack.costPerMeal)}</b>
-                {c.small_pack.recommended && <span className="badge badge-success">추천</span>}
+          {c.small_pack && c.cost_per_meal !== null && (
+            <div className="sub-block" aria-labelledby="sp-title">
+              <h3 id="sp-title" className="sub-title">한 끼당 가격 비교</h3>
+              <div className="compare">
+                <div className={`compare-item${!c.small_pack.recommended ? ' best' : ''}`}>
+                  <span className="small muted">{r.quantityLabel}</span>
+                  <b style={{ display: 'block' }}>{won(c.cost_per_meal)}</b>
+                  {!c.small_pack.recommended && <span className="badge badge-success">추천</span>}
+                </div>
+                <div className={`compare-item${c.small_pack.recommended ? ' best' : ''}`}>
+                  <span className="small muted">{c.small_pack.label} 소포장</span>
+                  <b style={{ display: 'block' }}>{won(c.small_pack.costPerMeal)}</b>
+                  {c.small_pack.recommended && <span className="badge badge-success">추천</span>}
+                </div>
               </div>
             </div>
-          </section>
-        )}
+          )}
+        </section>
 
         {/* ⑤ 레시피 (REQ-062) */}
         <section className="card" aria-labelledby="recipe-title">
@@ -193,7 +186,7 @@ export function Result() {
             <div className="stack">
               {recipes.ready.length > 0 && (
                 <div>
-                  <h3 className="small section-head"><span>바로 만들 수 있어요</span>{c.meals_now !== null && <span>{c.meals_now}끼</span>}</h3>
+                  <h3 className="small section-head"><span><span className="key on" aria-hidden />바로 만들 수 있어요</span>{c.meals_now !== null && <span>{c.meals_now}끼</span>}</h3>
                   {recipes.ready.slice(0, 3).map((m) => (
                     <button key={m.recipeId} type="button" className="recipe" onClick={() => toast(COMING_SOON)}>
                       <span><b>{m.name}</b><br /><span className="small muted">{m.minutes}분 · 바로 가능</span></span>
@@ -204,7 +197,7 @@ export function Result() {
               )}
               {recipes.needsMore.length > 0 && (
                 <div>
-                  <h3 className="small section-head">{restMeals > 0 ? `나머지 ${restMeals}끼는 이렇게` : '재료가 더 필요해요'}</h3>
+                  <h3 className="small section-head section-head-start">{restMeals > 0 && <span className="key" aria-hidden />}{restMeals > 0 ? `나머지 ${restMeals}끼는 이렇게` : '재료가 더 필요해요'}</h3>
                   {recipes.needsMore.slice(0, 3).map((m) => (
                     <button key={m.recipeId} type="button" className="recipe" onClick={() => toast(COMING_SOON)}>
                       <span>
@@ -262,6 +255,23 @@ export function Result() {
           }} />
       )}
     </>
+  );
+}
+
+/** 끼니 블록: 한 칸 = 한 끼. 채운 칸 = 지금 재료로 바로, 빈 칸 = 재료가 더 필요 (design D10) */
+function MealBlocks({ now, total }: { now: number; total: number }) {
+  const filled = Math.min(now, total);
+  return (
+    <div className="meter">
+      <div className="meter-row"><span>지금 냉장고 재료</span><b>{filled} / {total}끼</b></div>
+      <div className={total <= 24 ? 'meal-blocks' : 'meter-track'} role="meter" aria-label="지금 냉장고 재료로 가능한 끼니"
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={filled} aria-valuetext={`${total}끼 중 ${filled}끼`}>
+        {total <= 24
+          ? Array.from({ length: total }, (_, i) => <span key={i} className={i < filled ? 'on' : undefined} />)
+          : <div className="meter-fill" style={{ width: `${Math.round((filled / total) * 100)}%` }} />}
+      </div>
+      {filled < total && <p className="meter-legend"><span className="key on" />바로 만들 수 있어요 {filled}끼<span className="key" />재료가 더 필요해요 {total - filled}끼</p>}
+    </div>
   );
 }
 

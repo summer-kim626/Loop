@@ -402,6 +402,22 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
       for (const el of rest.querySelectorAll('.recipe-servings')) expect(Number(el.textContent!.replace('끼', ''))).toBeLessThanOrEqual(10 - now);
     }
   });
+  it('결과 위계(D10): 끼니 블록 칸 수 = 총 끼니 · 채운 칸 = 지금 재료, 결정은 답 패널 밖, 근거 행에 지금 재료 지표 없음', async () => {
+    fillScenario('chicken');
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    const meter = screen.getByRole('meter', { name: '지금 냉장고 재료로 가능한 끼니' });
+    const total = Number(meter.getAttribute('aria-valuemax'));
+    const now = Number(meter.getAttribute('aria-valuenow'));
+    expect(meter.querySelectorAll('span')).toHaveLength(total);
+    expect(meter.querySelectorAll('span.on')).toHaveLength(now);
+    const answer = screen.getByRole('heading', { level: 1 }).closest('section')!;
+    expect(answer).toHaveClass('answer-reduce');
+    expect(answer).not.toContainElement(screen.getByRole('group', { name: '내 결정' }));
+    expect(screen.queryByText('지금 재료로 바로')).toBeNull();
+    expect(screen.getByText('한 끼당 가격 비교').closest('section')).toContainElement(screen.getByRole('heading', { name: '이렇게 계산했어요' }));
+  });
 });
 
 describe('모바일 키보드 (add-purchase-input 3.1)', () => {
