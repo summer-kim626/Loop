@@ -1,0 +1,29 @@
+/* CLAUDE.md §3 컬러 토큰 — 색은 이 변수만 쓴다 (60:30:10) */
+:root {
+  --color-bg: #F8FAFC;        /* 배경 60% */
+  --color-surface: #FFFFFF;   /* 카드 · 시트 30% */
+  --color-primary: #147A52;   /* 메인 CTA 10% */
+  --color-success: #059669;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+  --color-text: #1F2933;
+  --color-text-sub: #6B7280;
+
+  /* 파생 변수 — 새 HEX를 만들지 않고 토큰을 섞는다 */
+  --color-on-primary: var(--color-surface);
+  --color-border: color-mix(in srgb, var(--color-text-sub) 22%, var(--color-surface));
+  --color-primary-soft: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+  --color-success-soft: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
+  --color-warning-soft: color-mix(in srgb, var(--color-warning) 14%, var(--color-surface));
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+  --color-muted-soft: color-mix(in srgb, var(--color-text-sub) 10%, var(--color-surface));
+  --color-scrim: color-mix(in srgb, var(--color-text) 45%, transparent);
+
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-text) 6%, transparent), 0 4px 16px color-mix(in srgb, var(--color-text) 5%, transparent);
+  --app-max: 440px;
+  --tabbar-h: 64px;
+}
