@@ -13,6 +13,8 @@ export const KEYS = {
   failStreak: 'loop:v1:fail-streak',
   mode: 'loop:v1:mode',
   backupMeta: 'loop:v1:backup-meta',
+  /** 재고 등록 화면의 작성 중 목록 (inventory-registration design D7) */
+  registerDraft: 'loop:v1:register-draft',
 } as const;
 
 /** 내 냉장고 모드에서 손상된 저장값을 옮겨 두는 키 접두사 (data-backup design D2) */
@@ -89,18 +91,22 @@ function keepCorruptRaw(key: string, raw: string): void {
   }
 }
 
-export function write<T>(key: Key, value: T, notify = true): void {
+/** 저장에 성공하면 true. 실패해도 화면은 메모리 캐시로 계속 동작한다 */
+export function write<T>(key: Key, value: T, notify = true): boolean {
   const raw = JSON.stringify(value);
+  let saved = true;
   try {
     localStorage.setItem(key, raw);
     unsaved.delete(key);
   } catch {
+    saved = false;
     unsaved.add(key);
     // 저장 공간 부족 · 시크릿 모드 등 — 화면은 메모리 캐시로 계속 동작하고, 안내만 띄운다
     errorListeners.forEach((l) => l());
   }
   cache.set(key, { raw, value });
   if (notify) emit();
+  return saved;
 }
 
 export function remove(key: Key): void {
@@ -150,7 +156,11 @@ export function isDemo(v: unknown): v is DemoSettings {
 export type AppMode = 'demo' | 'real';
 const isMode = (v: unknown): v is AppMode => v === 'demo' || v === 'real';
 export const getMode = (): AppMode => read(KEYS.mode, isMode, () => 'demo' as AppMode);
-export const setMode = (v: AppMode) => write(KEYS.mode, v);
+/** 모드를 바꾸면 재고 등록 작성 중 목록은 지운다 (REQ-127 · design D7) */
+export const setMode = (v: AppMode) => {
+  remove(KEYS.registerDraft);
+  write(KEYS.mode, v);
+};
 export const isRealMode = () => getMode() === 'real';
 
 export interface BackupMeta {

@@ -447,3 +447,42 @@ button { cursor: pointer; }
   .page.fridge-detail > .lot-actions { grid-column: 1; grid-row: 2; }
   .page.fridge-detail .section-title { margin-top: 0; }
 }
+
+/* ===== 재고 등록 (inventory-registration design D2 · D3) ===== */
+.fridge-head .btn-sm { height: 36px; }
+.search-wrap > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--color-text-sub); }
+.search-input { padding-left: 42px; }
+.date-btn { border: 0; background: transparent; padding: 6px 0; min-height: 44px; font: inherit; color: var(--color-text); cursor: pointer; }
+.count-label { font-size: 14px; font-weight: 700; color: var(--color-primary); }
+.reg-empty { align-items: center; }
+.reg-list { list-style: none; margin: 0; padding: 0; }
+.reg-item { padding: 12px 0; border-bottom: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 8px; }
+.reg-item:first-child { padding-top: 0; }
+.reg-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.reg-top { display: flex; align-items: center; gap: 10px; }
+.reg-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reg-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; color: var(--color-text-sub); }
+.text-btn { white-space: nowrap; border: 0; background: transparent; padding: 4px 2px; min-height: 32px; font: inherit; color: var(--color-text-sub); cursor: pointer; }
+.text-btn.underline { text-decoration: underline; }
+.stepper { flex: none; display: flex; align-items: center; border: 1.5px solid var(--color-border); border-radius: var(--radius-sm); }
+.step-btn { width: 34px; height: 40px; border: 0; background: transparent; font-size: 20px; color: var(--color-text); cursor: pointer; }
+.step-btn:disabled { color: var(--color-border); cursor: default; }
+.qty { display: flex; align-items: baseline; gap: 1px; }
+.qty-input { width: 40px; border: 0; background: transparent; text-align: right; font: inherit; font-weight: 700; color: var(--color-text); padding: 0; }
+.qty-input[aria-invalid='true'] { color: var(--color-danger); }
+.qty-unit { font-size: 13px; color: var(--color-text-sub); }
+.expiry-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px;
+  padding: 8px 12px; border: 0; border-radius: var(--radius-sm); background: var(--color-muted-soft);
+  font: inherit; font-size: 14px; color: var(--color-text); text-align: left; cursor: pointer;
+}
+.badge-auto { background: var(--color-primary-soft); color: var(--color-primary); height: 22px; font-size: 12px; }
+.badge-manual { background: var(--color-surface); color: var(--color-text-sub); box-shadow: inset 0 0 0 1px var(--color-text-sub); height: 22px; font-size: 12px; }
+.freq-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.freq-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; min-height: 80px;
+  border: 1.5px solid transparent; border-radius: var(--radius-md); background: var(--color-surface);
+  box-shadow: var(--shadow-card); font: inherit; font-size: 13px; font-weight: 600; color: var(--color-text); cursor: pointer;
+}
+.freq-cell[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.freq-check { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--color-primary); color: var(--color-on-primary); }

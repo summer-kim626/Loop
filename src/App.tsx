@@ -9,6 +9,7 @@ import { Result } from './pages/Result';
 import { ErrorPage } from './pages/ErrorPage';
 import { Fridge } from './pages/Fridge';
 import { FridgeDetail } from './pages/FridgeDetail';
+import { Register } from './pages/Register';
 
 /** 같은 경로로 다시 들어오면(예시 채우기) 입력 화면을 새로 읽는다 */
 function KeyedInput() {
@@ -30,6 +31,8 @@ export function AppRoutes() {
             <Route path="/simulate/result" element={<Result />} />
             <Route path="/simulate/error" element={<ErrorPage />} />
             <Route path="/fridge" element={<Fridge />} />
+            {/* /fridge/add 는 :lotId 보다 먼저 (inventory-registration design D1) */}
+            <Route path="/fridge/add" element={<Register />} />
             <Route path="/fridge/:lotId" element={<FridgeDetail />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
