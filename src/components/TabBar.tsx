@@ -10,20 +10,20 @@ const TABS = [
   { label: '마이', path: null, Icon: UserIcon },
 ] as const;
 
-/** 하단 탭 5개 — 화면이 없는 탭은 준비 중 안내 (REQ-005 · 냉장고 탭은 REQ-095) */
+/** 주 메뉴 5개 — 모바일은 하단 탭, 768px 이상은 왼쪽 내비게이션 (REQ-005 · REQ-111). 화면이 없는 메뉴는 준비 중 안내, 냉장고는 REQ-095 */
 export function TabBar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   return (
-    <nav className="tabbar" aria-label="하단 메뉴">
+    <nav className="tabbar" aria-label="주 메뉴">
       {TABS.map(({ label, path, Icon }) => {
         const active = path === '/' ? pathname === '/' : path !== null && pathname.startsWith(path);
         return (
           <button key={label} type="button" className="tab" aria-current={active ? 'page' : undefined}
             onClick={() => (path ? navigate(path) : toast(COMING_SOON))}>
             <Icon />
-            {label}
+            <span className="tab-label">{label}</span>
           </button>
         );
       })}

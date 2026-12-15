@@ -152,7 +152,7 @@ export function SimulateInput() {
   return (
     <>
       <Header title="사기 전 확인" back="/" />
-      <main className="page with-cta">
+      <main className="page with-cta narrow">
         <section className="page-intro">
           <h1>무엇을 살지 고민 중인가요?</h1>
           <p className="muted">재료와 양을 넣으면 내 한 끼 사용량과 냉장고 재료로 몇 끼가 되는지 계산해요.</p>

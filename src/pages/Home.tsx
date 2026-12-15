@@ -41,7 +41,8 @@ export function Home() {
   return (
     <>
       <Header onBell={() => toast(COMING_SOON)} />
-      <main className="page">
+      <main className="page home">
+        <div className="home-main">
         <section className="greeting">
           <h1>오늘 장 보러 가세요?</h1>
           <p className="muted">사기 전에 몇 끼가 되는지 먼저 확인해 보세요.</p>
@@ -71,8 +72,9 @@ export function Home() {
             </button>
           </div>
         </section>
+        </div>
 
-        <section aria-labelledby="expiring-title" className="stack">
+        <section aria-labelledby="expiring-title" className="stack home-side">
           <div className="row between">
             <h2 id="expiring-title" className="section-title">기한이 얼마 안 남았어요</h2>
             <button type="button" className="link-btn" onClick={() => navigate('/fridge')}>냉장고 전체 보기</button>

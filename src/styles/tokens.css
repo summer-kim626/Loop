@@ -25,6 +25,10 @@
   --radius-md: 14px;
   --radius-sm: 10px;
   --shadow-card: 0 1px 2px color-mix(in srgb, var(--color-text) 6%, transparent), 0 4px 16px color-mix(in srgb, var(--color-text) 5%, transparent);
-  --app-max: 440px;
+  /* 반응형 (add-web-layout D1) — 768px 미만 모바일 · 768 ~ 1023 레일 · 1024 이상 사이드바 */
+  --nav-w: 0px;
+  --narrow-max: 720px;
+  --content-max: 1120px;
+  --page-pad: 16px;
   --tabbar-h: 64px;
 }

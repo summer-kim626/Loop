@@ -15,15 +15,18 @@ button { cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- 레이아웃 (REQ-001) ---------- */
-.app { min-height: 100dvh; display: flex; justify-content: center; background: var(--color-bg); }
+/* 반응형 셸 (REQ-001 · REQ-110, add-web-layout D3) — 모바일은 화면 너비를 꽉 채운다 */
+.app { min-height: 100dvh; display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); background: var(--color-bg); }
 .app-frame {
-  position: relative; width: 100%; max-width: var(--app-max); min-height: 100dvh;
+  grid-column: 2; position: relative; width: 100%; min-width: 0; min-height: 100dvh;
   background: var(--color-bg); display: flex; flex-direction: column;
 }
-@media (min-width: 441px) {
-  .app-frame { box-shadow: 0 0 0 1px var(--color-border); }
+.page {
+  flex: 1; width: 100%; max-width: var(--content-max); margin-inline: auto;
+  padding: 8px var(--page-pad) calc(var(--tabbar-h) + 24px); display: flex; flex-direction: column; gap: 14px;
 }
-.page { flex: 1; padding: 8px 16px calc(var(--tabbar-h) + 24px); display: flex; flex-direction: column; gap: 14px; }
+.page.narrow { max-width: var(--narrow-max); }
+.home-main, .result-main, .result-side { display: contents; }
 .page.with-cta { padding-bottom: calc(var(--tabbar-h) + 96px); }
 
 /* ---------- 헤더 ---------- */
@@ -52,7 +55,7 @@ button { cursor: pointer; }
 /* ---------- 탭바 ---------- */
 .tabbar {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 30;
-  width: 100%; max-width: var(--app-max); height: var(--tabbar-h);
+  width: 100%; height: var(--tabbar-h);
   display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--color-surface); border-top: 1px solid var(--color-border);
   padding-bottom: env(safe-area-inset-bottom);
@@ -146,14 +149,14 @@ button { cursor: pointer; }
 
 .cta-bar {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--tabbar-h); z-index: 25;
-  width: 100%; max-width: var(--app-max); padding: 12px 16px; background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+  width: 100%; padding: 12px var(--page-pad); background: color-mix(in srgb, var(--color-bg) 92%, transparent);
   backdrop-filter: blur(6px); display: flex; flex-direction: column; gap: 6px;
 }
 
 /* ---------- 바텀시트 · 토스트 ---------- */
 .scrim { position: fixed; inset: 0; z-index: 50; background: var(--color-scrim); display: flex; justify-content: center; align-items: flex-end; }
 .sheet {
-  width: 100%; max-width: var(--app-max); max-height: 88dvh; overflow-y: auto; background: var(--color-surface);
+  width: 100%; max-width: 640px; max-height: 88dvh; overflow-y: auto; background: var(--color-surface);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 10px 18px calc(20px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 14px; animation: rise .18s ease-out;
 }
@@ -164,7 +167,7 @@ button { cursor: pointer; }
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + 88px); z-index: 60;
   background: var(--color-text); color: var(--color-surface); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
-  max-width: calc(min(100vw, var(--app-max)) - 32px); text-align: center;
+  max-width: calc(100vw - 32px); text-align: center;
 }
 
 /* ---------- 홈 ---------- */
@@ -361,3 +364,86 @@ button { cursor: pointer; }
   width: min(416px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-card);
 }
 .storage-alert > span { flex: 1; }
+
+/* ===== 웹 화면 (add-web-layout · REQ-110 ~ REQ-112) ===== */
+.tab-label { line-height: 1.2; }
+
+/* 768px 이상: 하단 탭 → 왼쪽 레일 (D2) */
+@media (min-width: 768px) {
+  :root { --nav-w: 88px; --page-pad: 32px; --content-max: 720px; }
+  .tabbar {
+    grid-column: 1; grid-row: 1; position: sticky; top: 0; left: auto; bottom: auto; transform: none;
+    width: var(--nav-w); height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+    padding: 12px 8px; border-top: 0; border-right: 1px solid var(--color-border);
+  }
+  .tabbar::before {
+    content: 'L'; display: grid; place-items: center; height: 44px; margin-bottom: 16px;
+    font-size: 22px; font-weight: 800; color: var(--color-primary);
+  }
+  .tab { min-height: 64px; border-radius: var(--radius-md); gap: 4px; text-align: center; }
+  .tab:hover { background: var(--color-muted-soft); color: var(--color-text); }
+  .tab[aria-current='page'] { background: var(--color-primary-soft); color: var(--color-primary); }
+  .tab[aria-current='page']:hover { color: var(--color-primary); }
+
+  /* 로고는 내비게이션에 한 번만 (REQ-110) */
+  .header { padding-inline: 24px; height: 64px; }
+  .header-logo { display: none; }
+  .header .header-back { margin-left: -12px; }
+  .header-title { font-size: 18px; }
+  .demo-banner { top: 64px; padding-inline: 32px; }
+
+  .page { padding-top: 24px; padding-bottom: 40px; gap: 18px; }
+  .page.with-cta { padding-bottom: 24px; }
+  .greeting h1, .page-intro h1, .fridge-head h1 { font-size: 28px; }
+
+  /* 하단 CTA: 본문 열 아래에 붙는다 (D3) */
+  .cta-bar {
+    position: sticky; bottom: 0; left: auto; transform: none; width: 100%;
+    padding-inline: max(var(--page-pad), calc((100% - var(--content-max)) / 2 + var(--page-pad)));
+    border-top: 1px solid var(--color-border);
+  }
+  .page.narrow + .cta-bar { padding-inline: max(var(--page-pad), calc((100% - var(--narrow-max)) / 2 + var(--page-pad))); }
+
+  /* 바텀시트 → 가운데 대화상자 */
+  .scrim { align-items: center; padding: 24px; }
+  .sheet { max-width: 520px; max-height: 84dvh; border-radius: var(--radius-lg); padding: 20px 24px 24px; }
+  .sheet-grip { display: none; }
+  .toast { bottom: 32px; left: calc(50% + var(--nav-w) / 2); }
+
+  .lot-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+  .lot-card { padding: 16px; }
+  .lot-card:hover, .lot-row:hover, .metric:hover { background: var(--color-primary-soft); }
+  .hero-card:hover { filter: brightness(1.06); }
+}
+
+/* 1024px 이상: 로고 + 글자 사이드바, 화면별 2단 (D4) */
+@media (min-width: 1024px) {
+  :root { --nav-w: 232px; --content-max: 1120px; --page-pad: 40px; }
+  .tabbar { padding: 20px 16px; }
+  .tabbar::before {
+    content: 'LOOP'; place-items: center start; padding-left: 14px; margin-bottom: 24px;
+    letter-spacing: 0.06em; font-size: 24px;
+  }
+  .tab { flex-direction: row; justify-content: flex-start; min-height: 48px; padding: 0 14px; gap: 12px; font-size: 15px; }
+  .tab[aria-current='page'] { font-weight: 800; }
+
+  .page.home, .page.result, .page.fridge-detail {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; align-content: start; gap: 24px 32px;
+  }
+  .home-main, .result-main, .result-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .home-side { position: sticky; top: 88px; }
+  .hero-card { padding: 28px; }
+  .hero-card h2 { font-size: 28px; }
+
+  .page.result { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .result-main { position: sticky; top: 88px; }
+  .result-side { gap: 24px; }
+  .page.result + .cta-bar { flex-direction: row; justify-content: flex-end; }
+  .page.result + .cta-bar > .btn { flex: 0 0 auto !important; min-width: 220px; }
+
+  .page.fridge-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .page.fridge-detail > :first-child { grid-column: 1; grid-row: 1; }
+  .page.fridge-detail > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+  .page.fridge-detail > .lot-actions { grid-column: 1; grid-row: 2; }
+  .page.fridge-detail .section-title { margin-top: 0; }
+}

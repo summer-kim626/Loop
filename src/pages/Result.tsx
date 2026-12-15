@@ -88,6 +88,7 @@ export function Result() {
     <>
       <Header title="분석 결과" back="/simulate" />
       <main className="page with-cta result">
+        <div className="result-main">
         {shown.lowConfidence && (
           <div className="notice notice-warning" role="status"><InfoIcon /> 간단한 결과만 보여 드려요. 판정과 숫자는 계산값이에요.</div>
         )}
@@ -133,6 +134,9 @@ export function Result() {
           <p className="small muted decide-note">냉장고에 담으면 산 것으로 기록돼요</p>
         </section>
 
+        </div>
+
+        <div className="result-side">
         {/* ③ 근거 + ④ 소포장 비교 */}
         <section className="card" aria-labelledby="basis-title">
           <div className="row between">
@@ -218,6 +222,7 @@ export function Result() {
             ))}
           </div>
         </section>
+        </div>
       </main>
 
       {/* ⑦ 하단 CTA — 구매 · 장바구니 버튼 없음 (REQ-046) */}

@@ -33,7 +33,7 @@ export function ErrorPage() {
     return (
       <>
         <Header title="분석 오류" back="/simulate" />
-        <main className="page">
+        <main className="page narrow">
           <section className="card error-hero">
             <div className="error-icon"><SearchIcon /></div>
             <h1 className="verdict-title">재료 이름을 다시 확인해 주세요</h1>
@@ -62,7 +62,7 @@ export function ErrorPage() {
   return (
     <>
       <Header title="분석 오류" back="/simulate" />
-      <main className="page">
+      <main className="page narrow">
         <section className="card error-hero">
           <div className="error-icon"><AlertIcon /></div>
           <h1 className="verdict-title">분석을 끝내지 못했어요</h1>

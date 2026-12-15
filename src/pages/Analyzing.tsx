@@ -89,7 +89,7 @@ export function Analyzing() {
   return (
     <>
       <Header title="사기 전 확인" hideBack />
-      <main className="page">
+      <main className="page narrow">
         <section className="analyzing-head" aria-live="polite">
           <span className="spinner spinner-lg" aria-hidden="true" />
           <h1 className="verdict-title">{eulReul(`${name} ${quantity}${unit}`)} 분석하고 있어요</h1>

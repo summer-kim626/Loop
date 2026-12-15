@@ -21,16 +21,23 @@ const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(TIMEOUT_
 const fillScenario = (id: 'onion' | 'chicken' | 'egg') => applyScenario(id, { overwriteData: true });
 
 describe('셸 (REQ-001, REQ-005)', () => {
-  it('440px 중앙 정렬 레이아웃 규칙', () => {
+  it('반응형 레이아웃 규칙: 440px 고정 없음 · 768 레일 · 1024 사이드바 (REQ-001 · REQ-110 · REQ-111)', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8')
       + readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8');
-    expect(css).toContain('--app-max: 440px');
-    expect(css).toMatch(/\.app-frame \{[^}]*max-width: var\(--app-max\)/);
-    expect(css).toMatch(/\.app \{[^}]*justify-content: center/);
+    expect(css).not.toContain('440px');
+    expect(css).toMatch(/\.app \{[^}]*grid-template-columns: var\(--nav-w\)/);
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*:root \{ --nav-w: 88px/);
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*:root \{ --nav-w: 232px; --content-max: 1120px/);
+  });
+  it('주 메뉴는 nav 하나이고 본문보다 앞에 온다 (REQ-111 · design D2)', () => {
+    renderApp('/');
+    const navs = screen.getAllByRole('navigation');
+    expect(navs).toHaveLength(1);
+    expect(navs[0].compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('사기 전 확인 탭 → 입력 화면, 탭 강조', async () => {
     const { user } = renderApp('/');
-    await user.click(within(screen.getByRole('navigation', { name: '하단 메뉴' })).getByRole('button', { name: /사기 전 확인/ }));
+    await user.click(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('button', { name: /사기 전 확인/ }));
     expect(screen.getByLabelText('재료')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /사기 전 확인/, current: 'page' })).toBeInTheDocument();
   });
@@ -849,7 +856,7 @@ describe('재고 삭제 (REQ-094)', () => {
 });
 
 describe('냉장고 진입 경로 (REQ-095)', () => {
-  const nav = () => within(screen.getByRole('navigation', { name: '하단 메뉴' }));
+  const nav = () => within(screen.getByRole('navigation', { name: '주 메뉴' }));
 
   it('냉장고 탭 → 냉장고, 탭 강조', async () => {
     const { user } = renderApp('/');

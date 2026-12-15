@@ -21,6 +21,7 @@ export function AppRoutes() {
     <ToastProvider>
       <StorageErrorNotice />
       <div className="app">
+        <TabBar />
         <div className="app-frame">
           <Routes>
             <Route path="/" element={<Home />} />
@@ -32,7 +33,6 @@ export function AppRoutes() {
             <Route path="/fridge/:lotId" element={<FridgeDetail />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          <TabBar />
         </div>
       </div>
     </ToastProvider>
