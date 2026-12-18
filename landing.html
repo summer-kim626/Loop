@@ -23,6 +23,10 @@
       --text-sub: #4B5563;
       --on-dark: #FFFFFF;
       --on-dark-sub: #D5E4D9;
+      /* 시뮬레이터 판정 톤 — 글자/배경 모두 AA 4.5:1 이상 */
+      --tone-buy-bg: #DDF3E6;  --tone-buy-fg: #0F5B3B;
+      --tone-reduce-bg: #FDEBCB; --tone-reduce-fg: #7A4300;
+      --tone-skip-bg: #FBE0E0; --tone-skip-fg: #A12020;
       --radius-lg: 28px;
       --radius-md: 20px;
       --maxw: 1040px;
@@ -179,6 +183,68 @@
     .privacy h3 { margin: 0 0 6px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
     .privacy p { margin: 0; font-size: 16px; color: var(--text-sub); }
 
+    /* ---------- 3-1. 시뮬레이터 (REQ-133) ---------- */
+    .sim {
+      margin: 0 0 24px;
+      padding: 28px 32px 32px;
+      background: var(--cream-card);
+      color: var(--text);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.2);
+    }
+    .sim[hidden] { display: none; }
+    .sim-head h3 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .sim-head p { margin: 0 0 22px; font-size: 15px; color: var(--text-sub); }
+    .sim-body { display: grid; grid-template-columns: 1fr 1.1fr; gap: 28px; align-items: start; }
+    .sim-label { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--text-sub); }
+    .sim-chips { display: grid; gap: 10px; margin-bottom: 22px; }
+    .sim-chip {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      min-height: 56px; padding: 10px 16px; text-align: left;
+      font: inherit; color: var(--text); background: #fff;
+      border: 2px solid var(--line); border-radius: var(--radius-md); cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .sim-chip b { font-size: 17px; font-weight: 800; }
+    .sim-chip span { font-size: 13px; color: var(--text-sub); }
+    .sim-chip:hover { border-color: var(--cta); }
+    .sim-chip[aria-pressed="true"] { border-color: var(--cta); background: var(--tone-buy-bg); }
+    .sim-chip[aria-pressed="true"] b::before { content: "✓ "; color: var(--cta); }
+    .sim button:focus-visible, .sim a:focus-visible { outline: 3px solid var(--cta); outline-offset: 3px; }
+    .sim-qty { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .sim-step {
+      flex: none; width: 48px; height: 48px; border-radius: 50%;
+      font: inherit; font-size: 26px; line-height: 1; font-weight: 700;
+      color: var(--cta); background: #fff; border: 2px solid var(--cta); cursor: pointer;
+    }
+    .sim-step:disabled { color: #9CA3AF; border-color: var(--line); cursor: not-allowed; }
+    .sim-qty-value { min-width: 96px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+    .sim-fridge { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+    .sim-basis { margin: 0; font-size: 14px; color: var(--text-sub); }
+
+    .sim-result { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 22px 22px 24px; }
+    .sim-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 800;
+    }
+    .sim-badge.tone-buy { background: var(--tone-buy-bg); color: var(--tone-buy-fg); }
+    .sim-badge.tone-reduce { background: var(--tone-reduce-bg); color: var(--tone-reduce-fg); }
+    .sim-badge.tone-skip { background: var(--tone-skip-bg); color: var(--tone-skip-fg); }
+    .sim-verdict { margin: 12px 0 8px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .sim-meals { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .sim-meals b { font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--green-700); }
+    .sim-meals span { font-size: 16px; color: var(--text-sub); }
+    .sim-reasons { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 6px; }
+    .sim-reasons li { position: relative; padding-left: 16px; font-size: 15px; line-height: 1.5; }
+    .sim-reasons li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--cta); }
+    .sim-recipes { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--cream); }
+    .sim-recipes-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
+    .sim-recipes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+    .sim-recipes li { padding: 4px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+    .sim-note { margin: 0 0 16px; font-size: 13px; color: var(--text-sub); }
+    .sim-error { margin: 0 0 16px; font-weight: 700; }
+    .cta.sm { min-height: 52px; padding: 0 28px; font-size: 18px; gap: 8px; box-shadow: none; border-color: transparent; }
+
     /* ---------- 4. Closing ---------- */
     .closing { padding: 56px 0 96px; text-align: center; }
     .closing h2 {
@@ -207,6 +273,12 @@
       .steps { grid-template-columns: 1fr; gap: 28px; max-width: 420px; margin-inline: auto; }
       .chev { transform: rotate(90deg); }
       .step.result { align-items: flex-start; }
+
+      .sim { padding: 22px 18px 24px; }
+      .sim-body { grid-template-columns: 1fr; gap: 20px; }
+      .sim-result { padding: 18px 16px 20px; }
+      .sim-meals b { font-size: 38px; }
+      .cta.sm { width: 100%; }
 
       .privacy { padding: 24px; }
       .privacy .lock { width: 40px; margin: 0 20px 0 0; }
@@ -334,6 +406,28 @@
             </li>
           </ol>
 
+          <section class="sim" id="simulator" aria-labelledby="sim-title" hidden>
+            <div class="sim-head">
+              <h3 id="sim-title">직접 해 보세요</h3>
+              <p>시연용 예시 데이터예요. 내 냉장고가 아니고, 저장되지 않아요.</p>
+            </div>
+            <div class="sim-body">
+              <div class="sim-input">
+                <p class="sim-label" id="sim-pick-label">살 재료</p>
+                <div class="sim-chips" role="group" aria-labelledby="sim-pick-label" data-sim="chips"></div>
+                <p class="sim-label" id="sim-qty-label">살 양</p>
+                <div class="sim-qty" role="group" aria-labelledby="sim-qty-label">
+                  <button type="button" class="sim-step" data-sim="minus" aria-label="양 줄이기">−</button>
+                  <output class="sim-qty-value" data-sim="qty" aria-labelledby="sim-qty-label"></output>
+                  <button type="button" class="sim-step" data-sim="plus" aria-label="양 늘리기">+</button>
+                </div>
+                <p class="sim-fridge" data-sim="fridge"></p>
+                <p class="sim-basis" data-sim="basis"></p>
+              </div>
+              <div class="sim-result" data-sim="result" aria-live="polite"></div>
+            </div>
+          </section>
+
           <div class="privacy">
             <svg class="lock" viewBox="0 0 48 56" fill="currentColor" aria-hidden="true">
               <path d="M12 22v-6a12 12 0 0 1 24 0v6h-6v-6a6 6 0 0 0-12 0v6z" />
@@ -361,5 +455,6 @@
     </div>
   </main>
 
+  <script type="module" src="/src/landing/mount.ts"></script>
 </body>
 </html>

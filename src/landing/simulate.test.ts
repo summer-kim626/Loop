@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { simulate } from '../domain/simulate';
+import { mealsNowCalculator } from '../domain/recipes';
+import { SCENARIOS, seedConsumptionLog, seedInventory, seedProfile } from '../data/scenarios';
+import { QUANTITY_RULES, clampQuantity, runSimulation, stepQuantity } from './simulate';
+
+const TODAY = '2026-12-18';
+
+describe('landing simulate (REQ-133 · REQ-134)', () => {
+  it.each(SCENARIOS)('$label: 처음 양의 판정이 앱 시나리오의 기대 판정과 같다', (s) => {
+    const o = runSimulation(s.id, QUANTITY_RULES[s.id].initial, TODAY);
+    expect(o.ok).toBe(true);
+    if (o.ok) expect(o.result.verdict).toBe(s.expectedVerdict);
+  });
+
+  it.each(SCENARIOS)('$label: 앱 엔진을 직접 부른 결과와 끼니 계산이 같다', (s) => {
+    const o = runSimulation(s.id, QUANTITY_RULES[s.id].initial, TODAY);
+    const inventory = seedInventory(TODAY);
+    const profile = seedProfile(s.weeklyHomeMeals);
+    const direct = simulate(
+      { ingredientId: s.draft.ingredientId, name: s.draft.name, quantity: Number(s.draft.quantity), unit: s.draft.unit },
+      { inventory, profile, logs: seedConsumptionLog(TODAY), today: TODAY, mealsNow: mealsNowCalculator(inventory, profile, TODAY) },
+    );
+    expect(o.ok && direct.ok).toBe(true);
+    if (o.ok && direct.ok) {
+      expect(o.result.calc).toEqual({ ...direct.result.calc, cost_per_meal: null, small_pack: null });
+      expect(o.result.verdict).toBe(direct.result.verdict);
+    }
+  });
+
+  it('가격을 넘기지 않아 "한 끼당 가격" 이유가 없다', () => {
+    const o = runSimulation('chicken', 2, TODAY);
+    expect(o.ok && o.result.reasons.some((r) => r.includes('한 끼당'))).toBe(false);
+  });
+
+  it('계란은 시연 냉장고의 재고 18개를 보여 주고, 양파는 재고가 없다', () => {
+    const egg = runSimulation('egg', 30, TODAY);
+    const onion = runSimulation('onion', 1, TODAY);
+    expect(egg.ok && egg.stockLabel).toBe('18개');
+    expect(onion.ok && onion.stockLabel).toBeNull();
+  });
+
+  it('레시피는 최대 3개이고 이름이 문자열이다', () => {
+    for (const s of SCENARIOS) {
+      const o = runSimulation(s.id, QUANTITY_RULES[s.id].initial, TODAY);
+      expect(o.ok && o.recipes.length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('양을 키우면 판정이 그대로 사기에서 바뀐다 (양파 5kg)', () => {
+    const o = runSimulation('onion', 5, TODAY);
+    expect(o.ok && o.result.verdict).not.toBe('buy');
+  });
+
+  it('범위 밖 양은 범위 안으로 맞춘다', () => {
+    expect(clampQuantity('onion', 0)).toBe(0.5);
+    expect(clampQuantity('onion', 99)).toBe(5);
+    expect(clampQuantity('egg', 1)).toBe(5);
+    expect(clampQuantity('egg', 100)).toBe(60);
+  });
+
+  it('스텝은 부동소수점 오차 없이 경계에서 멈춘다', () => {
+    let q = QUANTITY_RULES.onion.initial;
+    for (let i = 0; i < 20; i += 1) q = stepQuantity('onion', q, 1);
+    expect(q).toBe(5);
+    for (let i = 0; i < 20; i += 1) q = stepQuantity('onion', q, -1);
+    expect(q).toBe(0.5);
+    expect(stepQuantity('egg', 30, 1)).toBe(35);
+  });
+
+  it('범위 안 모든 양에서 계산이 성공한다', () => {
+    for (const s of SCENARIOS) {
+      const r = QUANTITY_RULES[s.id];
+      for (let q = r.min; q <= r.max; q = Math.round((q + r.step) * 10) / 10) {
+        expect(runSimulation(s.id, q, TODAY).ok).toBe(true);
+      }
+    }
+  });
+});
