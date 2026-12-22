@@ -25,7 +25,7 @@ describe('재고 등록 진입 (REQ-120 · tasks 4.2)', () => {
     const { user } = renderApp('/fridge');
     await user.click(screen.getByRole('button', { name: '+ 재료 담기' }));
     expect(screen.getByRole('heading', { name: '냉장고에 담을 재료를 확인해 주세요' })).toBeInTheDocument();
-    expect(screen.getByText('소비기한은 보관 방법에 맞춰 자동으로 넣어요.')).toBeInTheDocument();
+    expect(screen.getByText('소비기한은 자동으로 넣어요. 담은 뒤 재료를 눌러 고칠 수 있어요.')).toBeInTheDocument();
     expect(nav().getByRole('button', { name: /냉장고/ })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -53,8 +53,8 @@ describe('빈 목록 · 예시 채우기 (REQ-127)', () => {
     await user.click(screen.getByRole('button', { name: '예시 채우기' }));
     expect(list().getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByRole('textbox', { name: '양파 수량' })).toHaveValue('1');
-    expect(screen.getByText('소비기한 1월 5일까지 · 약 3주')).toBeInTheDocument();
-    expect(screen.getByText('소비기한 12월 29일까지 · 약 2주')).toBeInTheDocument();
+    expect(screen.getByText('냉장 기준 약 3주 · 1월 5일까지')).toBeInTheDocument();
+    expect(screen.getByText('실온 기준 약 2주 · 12월 29일까지')).toBeInTheDocument();
     expect(cta()).toHaveTextContent('냉장고에 담기 (2개)');
   });
 
@@ -75,8 +75,8 @@ describe('검색 · 자주 사는 재료 (REQ-121 · REQ-122)', () => {
     await user.click(options.find((o) => o.textContent?.startsWith('두부'))!);
     expect(box).toHaveValue('');
     expect(list().getByText('두부')).toBeInTheDocument();
-    expect(screen.getByText('소비기한 12월 20일까지 · 약 5일')).toBeInTheDocument();
-    expect(screen.getByText('자동')).toBeInTheDocument();
+    expect(screen.getByText('냉장 기준 약 5일 · 12월 20일까지')).toBeInTheDocument();
+    expect(screen.getByText('예상')).toBeInTheDocument();
   });
 
   it('사전에 없는 재료는 안내만 하고 담지 않는다', async () => {
@@ -130,26 +130,28 @@ describe('담을 목록 항목 (REQ-123 · REQ-124 · REQ-125)', () => {
     expect(screen.getByText('두부를 뺐어요')).toBeInTheDocument();
   });
 
-  it('보관 방법 바꾸기: 두부 냉동 → 평균 기한 없음 · 담기 비활성', async () => {
+  it('읽기 전용: 보관 방법 · 소비기한을 바꾸는 버튼 · 입력란 · 토글이 없다', async () => {
     const { user } = renderApp('/fridge/add');
     await user.click(freq('두부'));
-    await user.click(screen.getByRole('button', { name: /두부 보관 방법: 냉장/ }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '냉동' }));
-    expect(screen.getByText('이 보관 방법은 평균 기한이 없어요. 직접 넣어 주세요')).toBeInTheDocument();
-    expect(cta()).toBeDisabled();
+    expect(list().getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['두부 빼기', '두부 수량 줄이기', '두부 수량 늘리기']);
+    expect(list().getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('button', { name: /보관 방법|소비기한/ })).toBeNull();
+    expect(screen.queryByText(/^(자동|직접)$/)).toBeNull();
   });
 
-  it('직접 넣은 기한은 "직접" 표시, 토글을 꺼도 유지 · 자동 항목은 비워진다', async () => {
+  it('담은 뒤 상세에서 기한을 고치면 "예상"이 사라진다', async () => {
+    setMode('real');
     const { user } = renderApp('/fridge/add');
     await user.click(freq('두부'));
-    await user.click(freq('우유'));
-    await user.click(screen.getByRole('button', { name: /우유 소비기한/ }));
+    await user.click(cta());
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: /두부/ }));
+    expect(screen.getByText('예상')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '수정' }));
     fireEvent.change(screen.getByLabelText('소비기한'), { target: { value: '2026-12-18' } });
-    await user.click(screen.getByRole('button', { name: '확인' }));
-    expect(screen.getByText('직접')).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: '소비기한 자동으로 넣기' }));
-    expect(screen.getByText('소비기한 12월 18일까지 · 약 3일')).toBeInTheDocument();
-    expect(screen.getByText('소비기한을 넣어 주세요')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByText('예상')).toBeNull();
+    expect(getInventory()[0]).toMatchObject({ expiresAt: '2026-12-18', expiryUserSet: true });
   });
 
   it('구매일 어제로 → 두부 12월 19일', async () => {
@@ -161,7 +163,7 @@ describe('담을 목록 항목 (REQ-123 · REQ-124 · REQ-125)', () => {
     fireEvent.change(date, { target: { value: '2026-12-14' } });
     await user.click(screen.getByRole('button', { name: '확인' }));
     expect(screen.getByText(/이번 장보기 · 12월 14일/)).toBeInTheDocument();
-    expect(screen.getByText('소비기한 12월 19일까지 · 약 5일')).toBeInTheDocument();
+    expect(screen.getByText('냉장 기준 약 5일 · 12월 19일까지')).toBeInTheDocument();
   });
 });
 

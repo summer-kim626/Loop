@@ -1,15 +1,15 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
+import { ExpiryLine } from '../components/ExpiryLine';
 import { Header } from '../components/Header';
 import { CheckIcon, SmallSearchIcon } from '../components/Icons';
 import { IngredientIcon } from '../components/IngredientIcon';
 import { useToast } from '../components/Toast';
 import { findExactIngredient, getIngredient } from '../data/ingredients';
-import { STORAGE_LABEL, type Storage } from '../data/types';
 import {
-  FREQUENT, ITEM_ERROR_TEXT, addOrBump, canDecrease, expiryText, invalidCount, itemError, removeItem, setAutoExpiry,
-  setManualExpiry, setPurchasedAt, setQuantity, setStorage, stepQuantity, toLots, updateItem,
+  FREQUENT, QUANTITY_ERROR_TEXT, addOrBump, autoStock, canDecrease, invalidCount, isValidItem, removeItem,
+  setPurchasedAt, setQuantity, stepQuantity, toLots, updateItem,
   type DraftItem, type RegisterDraft,
 } from '../domain/registration';
 import { today } from '../lib/clock';
@@ -19,7 +19,6 @@ import { getInventory, getMode, setInventory, useStored } from '../lib/storage';
 import { clearRegisterDraft, loadRegisterDraft, saveRegisterDraft } from '../services/registerDraft';
 import { suggest } from './SimulateInput';
 
-const STORAGES: Storage[] = ['fridge', 'freezer', 'room'];
 const nameOf = (id: string) => getIngredient(id)?.name ?? id;
 
 function monthDay(date: string): string {
@@ -37,7 +36,7 @@ export function Register() {
   const [query, setQuery] = useState('');
   const [listOpen, setListOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [sheet, setSheet] = useState<null | { kind: 'storage' | 'expiry'; key: string } | { kind: 'date' | 'leave' }>(null);
+  const [sheet, setSheet] = useState<null | 'date' | 'leave'>(null);
   const listId = useId();
 
   /** 바뀔 때마다 작성 중 목록을 저장한다 (REQ-127 · design D7) */
@@ -63,10 +62,9 @@ export function Register() {
   const canSave = count > 0 && invalid === 0;
   const hint = count === 0 ? '담을 재료를 골라 주세요' : invalid > 0 ? `확인이 필요한 재료가 ${invalid}개 있어요` : null;
   const inList = new Set(draft.items.map((i) => i.ingredientId));
-  const sheetItem = sheet && 'key' in sheet ? draft.items.find((i) => i.key === sheet.key) : undefined;
 
   const leave = () => {
-    if (count > 0) setSheet({ kind: 'leave' });
+    if (count > 0) setSheet('leave');
     else navigate('/fridge');
   };
 
@@ -90,7 +88,7 @@ export function Register() {
       <main className="page with-cta narrow register">
         <section className="page-intro">
           <h1>냉장고에 담을 재료를 확인해 주세요</h1>
-          <p className="muted">소비기한은 보관 방법에 맞춰 자동으로 넣어요.</p>
+          <p className="muted">소비기한은 자동으로 넣어요. 담은 뒤 재료를 눌러 고칠 수 있어요.</p>
         </section>
 
         <div className="field">
@@ -135,7 +133,7 @@ export function Register() {
           <div className="row between">
             <h2 id="reg-list-title" className="section-title">
               <button type="button" className="date-btn" aria-label={`구매일 ${monthDay(draft.purchasedAt)}, 바꾸기`}
-                onClick={() => setSheet({ kind: 'date' })}>
+                onClick={() => setSheet('date')}>
                 이번 장보기 · {monthDay(draft.purchasedAt)} <span aria-hidden="true">▾</span>
               </button>
             </h2>
@@ -155,11 +153,9 @@ export function Register() {
             ) : (
               <ul className="reg-list" aria-label="담을 재료">
                 {draft.items.map((item) => (
-                  <ItemRow key={item.key} item={item} draft={draft}
+                  <ItemRow key={item.key} item={item} purchasedAt={draft.purchasedAt}
                     onStep={(dir) => apply((d) => updateItem(d, item.key, (i) => stepQuantity(i, dir)))}
                     onQuantity={(text) => apply((d) => setQuantity(d, item.key, text))}
-                    onStorage={() => setSheet({ kind: 'storage', key: item.key })}
-                    onExpiry={() => setSheet({ kind: 'expiry', key: item.key })}
                     onRemove={() => {
                       apply((d) => removeItem(d, item.key));
                       toast(`${eulReul(nameOf(item.ingredientId))} 뺐어요`);
@@ -188,15 +184,6 @@ export function Register() {
             })}
           </div>
         </section>
-
-        <section className="card toggle">
-          <div>
-            <span className="field-label" id="auto-exp-label">소비기한 자동으로 넣기</span>
-            <p className="field-hint">재료별 평균 보관 기간으로 채워요. 직접 고칠 수도 있어요.</p>
-          </div>
-          <button type="button" role="switch" className="switch" aria-labelledby="auto-exp-label" aria-checked={draft.autoExpiry}
-            onClick={() => apply((d) => setAutoExpiry(d, !d.autoExpiry))} />
-        </section>
       </main>
 
       <div className="cta-bar">
@@ -206,30 +193,7 @@ export function Register() {
         </button>
       </div>
 
-      {sheet?.kind === 'storage' && sheetItem && (
-        <BottomSheet title={`${nameOf(sheetItem.ingredientId)} 보관 방법`} onClose={() => setSheet(null)}>
-          <div className="chips" role="group" aria-label="보관 방법">
-            {STORAGES.map((s) => (
-              <button key={s} type="button" className="chip" aria-pressed={sheetItem.storage === s}
-                onClick={() => { apply((d) => setStorage(d, sheetItem.key, s)); setSheet(null); }}>{STORAGE_LABEL[s]}</button>
-            ))}
-          </div>
-        </BottomSheet>
-      )}
-      {sheet?.kind === 'expiry' && sheetItem && (
-        <BottomSheet title={`${nameOf(sheetItem.ingredientId)} 소비기한`} onClose={() => setSheet(null)}>
-          <div className="field">
-            <label className="field-label" htmlFor="reg-exp">소비기한</label>
-            <input id="reg-exp" className="input" type="date" min={draft.purchasedAt} value={sheetItem.expiresAt ?? ''}
-              onChange={(e) => apply((d) => setManualExpiry(d, sheetItem.key, e.target.value))} />
-            {itemError(sheetItem, draft) === 'expiry_before_purchase' && (
-              <p className="field-error">{ITEM_ERROR_TEXT.expiry_before_purchase}</p>
-            )}
-          </div>
-          <button type="button" className="btn btn-primary btn-block" onClick={() => setSheet(null)}>확인</button>
-        </BottomSheet>
-      )}
-      {sheet?.kind === 'date' && (
+      {sheet === 'date' && (
         <BottomSheet title="구매일" onClose={() => setSheet(null)}>
           <div className="field">
             <label className="field-label" htmlFor="reg-date">구매일</label>
@@ -240,7 +204,7 @@ export function Register() {
           <button type="button" className="btn btn-primary btn-block" onClick={() => setSheet(null)}>확인</button>
         </BottomSheet>
       )}
-      {sheet?.kind === 'leave' && (
+      {sheet === 'leave' && (
         <BottomSheet title="담지 않고 나갈까요?" onClose={() => setSheet(null)}>
           <p className="sheet-text">고른 재료 {count}개는 냉장고에 담기지 않아요.</p>
           <div className="lot-actions">
@@ -254,15 +218,16 @@ export function Register() {
 }
 
 /** 담을 목록 한 줄 (REQ-123 · REQ-124) */
-function ItemRow({ item, draft, onStep, onQuantity, onStorage, onExpiry, onRemove }: {
-  item: DraftItem; draft: RegisterDraft;
+function ItemRow({ item, purchasedAt, onStep, onQuantity, onRemove }: {
+  item: DraftItem; purchasedAt: string;
   onStep: (dir: 1 | -1) => void; onQuantity: (text: string) => void;
-  onStorage: () => void; onExpiry: () => void; onRemove: () => void;
+  onRemove: () => void;
 }) {
   const name = nameOf(item.ingredientId);
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? (Number.isFinite(item.quantity) ? String(item.quantity) : '');
-  const error = itemError(item, draft);
+  const invalid = !isValidItem(item);
+  const auto = autoStock(item.ingredientId, purchasedAt);
   const errId = useId();
   return (
     <li className="reg-item">
@@ -271,10 +236,6 @@ function ItemRow({ item, draft, onStep, onQuantity, onStorage, onExpiry, onRemov
         <div className="reg-body">
           <b>{name}</b>
           <span className="reg-meta small">
-            <button type="button" className="text-btn" aria-label={`${name} 보관 방법: ${STORAGE_LABEL[item.storage]}, 바꾸기`} onClick={onStorage}>
-              보관: {STORAGE_LABEL[item.storage]} ▾
-            </button>
-            <span aria-hidden="true">·</span>
             <button type="button" className="text-btn underline" aria-label={`${name} 빼기`} onClick={onRemove}>빼기</button>
           </span>
         </div>
@@ -282,7 +243,7 @@ function ItemRow({ item, draft, onStep, onQuantity, onStorage, onExpiry, onRemov
           <button type="button" className="step-btn" aria-label={`${name} 수량 줄이기`} disabled={!canDecrease(item)} onClick={() => { setText(null); onStep(-1); }}>−</button>
           <label className="qty">
             <input className="qty-input" inputMode="decimal" aria-label={`${name} 수량`} value={shown}
-              aria-invalid={error === 'quantity' ? true : undefined} aria-describedby={error ? errId : undefined}
+              aria-invalid={invalid ? true : undefined} aria-describedby={invalid ? errId : undefined}
               onChange={(e) => { const v = e.target.value.replace(/[^\d.-]/g, ''); setText(v); onQuantity(v); }}
               onBlur={() => setText(null)} />
             <span className="qty-unit">{item.unit}</span>
@@ -290,14 +251,8 @@ function ItemRow({ item, draft, onStep, onQuantity, onStorage, onExpiry, onRemov
           <button type="button" className="step-btn" aria-label={`${name} 수량 늘리기`} onClick={() => { setText(null); onStep(1); }}>+</button>
         </div>
       </div>
-      <button type="button" className="expiry-row" onClick={onExpiry}
-        aria-label={`${name} 소비기한 ${item.expiresAt ? expiryText(item.expiresAt, draft.purchasedAt) : '없음'}, 바꾸기`}>
-        <span>{item.expiresAt ? expiryText(item.expiresAt, draft.purchasedAt) : '소비기한 없음'}</span>
-        {item.expiresAt && (
-          <span className={`badge ${item.expiryMode === 'auto' ? 'badge-auto' : 'badge-manual'}`}>{item.expiryMode === 'auto' ? '자동' : '직접'}</span>
-        )}
-      </button>
-      {error && <p className="field-error" id={errId}>{ITEM_ERROR_TEXT[error]}</p>}
+      {auto && <ExpiryLine storage={auto.storage} expiresAt={auto.expiresAt} purchasedAt={purchasedAt} />}
+      {invalid && <p className="field-error" id={errId}>{QUANTITY_ERROR_TEXT}</p>}
     </li>
   );
 }

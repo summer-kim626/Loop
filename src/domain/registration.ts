@@ -1,10 +1,10 @@
 import { getIngredient } from '../data/ingredients';
-import type { InputUnit, InventoryLot, Storage } from '../data/types';
+import { STORAGE_LABEL, type InputUnit, type InventoryLot, type Storage } from '../data/types';
 import { diffDays } from '../lib/clock';
-import { autoExpiry } from './inventory';
+import { autoExpiry, stockStorage } from './inventory';
 import { toBase } from './units';
 
-/** 담을 목록 항목 (inventory-registration design D5) */
+/** 담을 목록 항목. 보관 방법과 소비기한은 재료와 구매일로 계산한다 (simplify-inventory-registration design D4) */
 export interface DraftItem {
   /** 목록 안 식별자 */
   key: string;
@@ -12,25 +12,14 @@ export interface DraftItem {
   /** 입력 단위 기준 수량. 직접 입력이 잘못되면 NaN */
   quantity: number;
   unit: InputUnit;
-  storage: Storage;
-  expiresAt: string | null;
-  expiryMode: 'auto' | 'manual';
 }
 
 export interface RegisterDraft {
   purchasedAt: string;
-  autoExpiry: boolean;
   items: DraftItem[];
 }
 
-export type ItemError = 'quantity' | 'expiry_missing' | 'no_guide' | 'expiry_before_purchase';
-
-export const ITEM_ERROR_TEXT: Record<ItemError, string> = {
-  quantity: '0보다 큰 수를 넣어 주세요',
-  expiry_missing: '소비기한을 넣어 주세요',
-  no_guide: '이 보관 방법은 평균 기한이 없어요. 직접 넣어 주세요',
-  expiry_before_purchase: '구매일 이후 날짜를 골라 주세요',
-};
+export const QUANTITY_ERROR_TEXT = '0보다 큰 수를 넣어 주세요';
 
 /** 자주 사는 재료 8개 — Figma 9:173 순서, 칸 이름은 Figma 짧은 이름 (REQ-122 · design D2) */
 export const FREQUENT: { ingredientId: string; label: string }[] = [
@@ -54,29 +43,31 @@ export function stepOf(unit: InputUnit): number {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function emptyDraft(today: string): RegisterDraft {
-  return { purchasedAt: today, autoExpiry: true, items: [] };
+  return { purchasedAt: today, items: [] };
 }
 
-function autoFor(item: Pick<DraftItem, 'ingredientId' | 'storage'>, draft: Pick<RegisterDraft, 'purchasedAt' | 'autoExpiry'>): string | null {
-  return draft.autoExpiry ? autoExpiry(item.ingredientId, item.storage, draft.purchasedAt) : null;
+/** 재고에 담을 때의 보관 방법과 자동 소비기한 (REQ-124 · REQ-129) */
+export function autoStock(ingredientId: string, purchasedAt: string): { storage: Storage; expiresAt: string } | null {
+  const ing = getIngredient(ingredientId);
+  if (!ing) return null;
+  const storage = stockStorage(ing);
+  const expiresAt = autoExpiry(ingredientId, storage, purchasedAt);
+  return expiresAt ? { storage, expiresAt } : null;
 }
 
-/** 새 항목: 첫 판매 단위 · 기본 보관 방법 · 자동 기한 (REQ-123 · REQ-124) */
-export function newItem(ingredientId: string, draft: RegisterDraft, key: string): DraftItem {
+/** 새 항목: 첫 판매 단위 (REQ-123) */
+export function newItem(ingredientId: string, key: string): DraftItem {
   const ing = getIngredient(ingredientId);
   if (!ing) throw new Error(`unknown ingredient: ${ingredientId}`);
   const first = ing.salesUnits[0];
-  const item: DraftItem = {
-    key, ingredientId, quantity: first.quantity, unit: first.unit, storage: ing.defaultStorage, expiresAt: null, expiryMode: 'auto',
-  };
-  return { ...item, expiresAt: autoFor(item, draft) };
+  return { key, ingredientId, quantity: first.quantity, unit: first.unit };
 }
 
 /** 담기: 이미 있으면 수량 한 단계 증가, 없으면 맨 아래에 추가 (REQ-121 · REQ-122) */
 export function addOrBump(draft: RegisterDraft, ingredientId: string, key: string): RegisterDraft {
   const existing = draft.items.find((i) => i.ingredientId === ingredientId);
   if (existing) return mapItem(draft, existing.key, (i) => stepQuantity(i, 1));
-  return { ...draft, items: [...draft.items, newItem(ingredientId, draft, key)] };
+  return { ...draft, items: [...draft.items, newItem(ingredientId, key)] };
 }
 
 /** 스테퍼: 한 단계씩, 한 단계보다 작게는 못 줄임 (REQ-123 · design D4) */
@@ -94,11 +85,6 @@ function mapItem(draft: RegisterDraft, key: string, fn: (i: DraftItem) => DraftI
   return { ...draft, items: draft.items.map((i) => (i.key === key ? fn(i) : i)) };
 }
 
-/** 자동 기한 항목만 다시 계산한다. 직접 넣은 기한은 유지 (REQ-124 · REQ-125) */
-function recalc(draft: RegisterDraft): RegisterDraft {
-  return { ...draft, items: draft.items.map((i) => (i.expiryMode === 'auto' ? { ...i, expiresAt: autoFor(i, draft) } : i)) };
-}
-
 export function updateItem(draft: RegisterDraft, key: string, fn: (i: DraftItem) => DraftItem): RegisterDraft {
   return mapItem(draft, key, fn);
 }
@@ -109,47 +95,29 @@ export function setQuantity(draft: RegisterDraft, key: string, text: string): Re
   return mapItem(draft, key, (i) => ({ ...i, quantity: Number.isFinite(n) ? round2(n) : Number.NaN }));
 }
 
-export function setStorage(draft: RegisterDraft, key: string, storage: Storage): RegisterDraft {
-  return recalc(mapItem(draft, key, (i) => ({ ...i, storage })));
-}
-
+/** 구매일은 모든 항목에 같이 적용되고 기한도 따라 바뀐다 (REQ-125) */
 export function setPurchasedAt(draft: RegisterDraft, purchasedAt: string): RegisterDraft {
-  return recalc({ ...draft, purchasedAt });
-}
-
-export function setAutoExpiry(draft: RegisterDraft, on: boolean): RegisterDraft {
-  return recalc({ ...draft, autoExpiry: on });
-}
-
-export function setManualExpiry(draft: RegisterDraft, key: string, date: string): RegisterDraft {
-  return mapItem(draft, key, (i) => ({ ...i, expiresAt: date || null, expiryMode: 'manual' }));
+  return { ...draft, purchasedAt };
 }
 
 export function removeItem(draft: RegisterDraft, key: string): RegisterDraft {
   return { ...draft, items: draft.items.filter((i) => i.key !== key) };
 }
 
-export function itemError(item: DraftItem, draft: Pick<RegisterDraft, 'purchasedAt' | 'autoExpiry'>): ItemError | null {
-  if (!(Number.isFinite(item.quantity) && item.quantity > 0)) return 'quantity';
-  if (item.expiresAt === null) {
-    const noGuide = item.expiryMode === 'auto' && draft.autoExpiry
-      && autoExpiry(item.ingredientId, item.storage, draft.purchasedAt) === null;
-    return noGuide ? 'no_guide' : 'expiry_missing';
-  }
-  if (item.expiresAt < draft.purchasedAt) return 'expiry_before_purchase';
-  return null;
+export function isValidItem(item: DraftItem): boolean {
+  return Number.isFinite(item.quantity) && item.quantity > 0;
 }
 
 export function invalidCount(draft: RegisterDraft): number {
-  return draft.items.filter((i) => itemError(i, draft) !== null).length;
+  return draft.items.filter((i) => !isValidItem(i)).length;
 }
 
-/** "소비기한 12월 20일까지 · 약 5일" — 기간은 구매일부터 센다(Figma 9:173 표기) (REQ-124) */
-export function expiryText(expiresAt: string, purchasedAt: string): string {
+/** "냉장 기준 약 5일 · 12월 20일까지" — 기간은 구매일부터 센다 (REQ-124) */
+export function expiryText(storage: Storage, expiresAt: string, purchasedAt: string): string {
   const [, m, d] = expiresAt.split('-').map(Number);
   const days = diffDays(purchasedAt, expiresAt);
-  const span = days >= 14 ? `약 ${Math.round(days / 7)}주` : `약 ${Math.max(0, days)}일`;
-  return `소비기한 ${m}월 ${d}일까지 · ${span}`;
+  const span = days >= 14 ? `약 ${Math.round(days / 7)}주` : `약 ${days}일`;
+  return `${STORAGE_LABEL[storage]} 기준 ${span} · ${m}월 ${d}일까지`;
 }
 
 export function quantityLabel(item: Pick<DraftItem, 'quantity' | 'unit'>): string {
@@ -165,7 +133,8 @@ export function toLots(draft: RegisterDraft, newId: () => string): InventoryLot[
   const lots: InventoryLot[] = [];
   for (const item of draft.items) {
     const ing = getIngredient(item.ingredientId);
-    if (!ing) return null;
+    const auto = autoStock(item.ingredientId, draft.purchasedAt);
+    if (!ing || !auto) return null;
     const c = toBase(ing, item.quantity, item.unit);
     if (!c.ok) return null;
     lots.push({
@@ -174,9 +143,8 @@ export function toLots(draft: RegisterDraft, newId: () => string): InventoryLot[
       quantityBase: c.quantityBase,
       displayLabel: quantityLabel(item),
       purchasedAt: draft.purchasedAt,
-      storage: item.storage,
-      expiresAt: item.expiresAt!,
-      expiryUserSet: item.expiryMode === 'manual',
+      ...auto,
+      expiryUserSet: false,
     });
   }
   return lots;

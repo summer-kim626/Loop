@@ -3,6 +3,7 @@ import { euroRo } from '../lib/josa';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
+import { ExpiryLine } from '../components/ExpiryLine';
 import { CheckIcon, InfoIcon } from '../components/Icons';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
@@ -219,10 +220,11 @@ export function Result() {
       {storeOpen && (
         <StoreSheet unit={unit} quantity={r.quantityBase} storage={r.storage} expiryDays={c.expiry_days}
           onClose={() => setStoreOpen(false)}
-          onConfirm={(q, storage, expiresAt, userSet) => {
+          freezeHint={r.freezeDays !== null}
+          onConfirm={(q, expiresAt) => {
             setInventory([...getInventory(), {
               id: newId('lot'), ingredientId: r.ingredientId, quantityBase: q, displayLabel: formatBase(q, ing.baseUnit),
-              purchasedAt: today(), storage, expiresAt, expiryUserSet: userSet,
+              purchasedAt: today(), storage: r.storage, expiresAt, expiryUserSet: false,
             }]);
             recordDecision(shown.resultId, r.ingredientId, 'buy');
             clearDraft();
@@ -272,35 +274,27 @@ function BasisSheet({ unit, portion, onClose, onSave }: {
   );
 }
 
-function StoreSheet({ unit, quantity, storage, expiryDays, onClose, onConfirm }: {
-  unit: string; quantity: number; storage: Storage; expiryDays: number; onClose: () => void;
-  onConfirm: (q: number, storage: Storage, expiresAt: string, userSet: boolean) => void;
+/** 담기 시트: 양만 입력. 보관 방법 · 소비기한은 등록 화면과 같은 규칙으로 읽기 전용 (REQ-046 · REQ-129) */
+function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, onClose, onConfirm }: {
+  unit: string; quantity: number; storage: Storage; expiryDays: number; freezeHint: boolean; onClose: () => void;
+  onConfirm: (q: number, expiresAt: string) => void;
 }) {
   const [q, setQ] = useState(String(quantity));
-  const [st, setSt] = useState<Storage>(storage);
-  const defaultExpiry = addDays(today(), expiryDays);
-  const [exp, setExp] = useState(defaultExpiry);
-  const valid = Number(q) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(exp);
+  const t = today();
+  const expiresAt = addDays(t, expiryDays);
+  const valid = Number(q) > 0;
   return (
     <BottomSheet title="냉장고에 담기" onClose={onClose}>
       <div className="field">
         <label className="field-label" htmlFor="s-qty">양 ({unit})</label>
         <input id="s-qty" className="input" inputMode="decimal" value={q} onChange={(e) => setQ(e.target.value.replace(/[^\d.]/g, ''))} />
       </div>
-      <div className="field">
-        <span className="field-label" id="s-storage">보관 방법</span>
-        <div className="chips" role="group" aria-labelledby="s-storage">
-          {(['fridge', 'freezer', 'room'] as Storage[]).map((s) => (
-            <button key={s} type="button" className="chip" aria-pressed={st === s} onClick={() => setSt(s)}>{STORAGE_LABEL[s]}</button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <label className="field-label" htmlFor="s-exp">소비기한</label>
-        <input id="s-exp" className="input" type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
+      <div>
+        <ExpiryLine storage={storage} expiresAt={expiresAt} purchasedAt={t} />
+        {freezeHint && <p className="field-hint">냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요</p>}
       </div>
       <button type="button" className="btn btn-primary btn-block" aria-disabled={!valid} disabled={!valid}
-        onClick={() => onConfirm(Number(q), st, exp, exp !== defaultExpiry)}>확인</button>
+        onClick={() => onConfirm(Number(q), expiresAt)}>확인</button>
     </BottomSheet>
   );
 }

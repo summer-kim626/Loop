@@ -360,6 +360,30 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     await user.click(screen.getByRole('button', { name: '확인' }));
     expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ ingredientId: 'egg', choice: 'buy' }]);
   });
+  it('담기 시트: 양 입력과 예상 기한 한 줄만, 새우는 냉장 기준 · 냉동 안내 (REQ-046 · REQ-129)', async () => {
+    saveDraft({ ...EMPTY_DRAFT, name: '새우', ingredientId: 'shrimp', quantity: '1', unit: '봉' });
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getAllByRole('textbox')).toHaveLength(1);
+    expect(sheet.queryByLabelText(/소비기한|보관 방법/)).toBeNull();
+    expect(sheet.getByText(/^냉장 기준 약 1일 · /)).toBeInTheDocument();
+    expect(sheet.getByText('예상')).toBeInTheDocument();
+    expect(sheet.getByText('냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요')).toBeInTheDocument();
+    await user.click(sheet.getByRole('button', { name: '확인' }));
+    expect(getInventory().at(-1)).toMatchObject({ ingredientId: 'shrimp', storage: 'fridge', expiresAt: addDays(TODAY, 1), expiryUserSet: false });
+  });
+  it.each([['닭다리살', 'chicken_thigh', true], ['소고기', 'beef', true], ['양파', 'onion', false]] as const)('담기 시트 냉동 안내: %s', async (name, ingredientId, shown) => {
+    saveDraft({ ...EMPTY_DRAFT, name, ingredientId, quantity: '1', unit: 'kg' });
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    const hint = within(screen.getByRole('dialog')).queryByText('냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요');
+    expect(hint !== null).toBe(shown);
+  });
   it('근거 수정: 1끼 200g → 5끼, 0은 저장 불가 (REQ-043)', async () => {
     fillScenario('onion');
     const { user } = renderApp('/simulate');
