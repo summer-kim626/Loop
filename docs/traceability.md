@@ -76,10 +76,11 @@
 | REQ-134 | 앱과 같은 계산: 앱 엔진 · 시연 시나리오 · 시연 재고 재사용, 랜딩 전용 계산식 없음 **(신규)** → **변경(2026-12-22)**: 끼니 · 소비기한 비교 | REQ-010 ~ 013 · REQ-060 ~ 061, N-05 §3 | `add-landing-simulator` · `remove-purchase-verdict` | landing-simulator: 앱과 같은 계산 | 1.1 · 1.2 · 3.1 | `src/landing/simulate.ts` | `simulate.test.ts`(엔진 직접 호출 결과와 `calc` 비교) | 구현 완료 · 변경분 구현 완료 |
 | REQ-136 | 집에 있는 끼니 안내: "집에 이미 n끼 있어요" **(신규)** | 사용자 결정 V1 · V2(2026-12-22), N-09 P-05 | `remove-purchase-verdict` | simulation-result: 집에 있는 끼니 안내 | 1.1 · 2.1 | `src/domain/simulate.ts` · `src/pages/Result.tsx` · `src/landing/mount.ts` | `src/domain/engine.test.ts` · `src/pages/ui.test.tsx` · `src/landing/mount.test.ts` | 구현 완료 |
 | REQ-137 | 결정 버튼 배치: 하단에 [안 살게요] 3 : [샀어요, 냉장고에 담기] 7, 같은 높이 **(신규)** → **변경(2026-12-22)**: 오른쪽 버튼 문구 [샀어요] | 사용자 요청 S1 · S6(2026-12-22), F-01 `4:88` | `move-skip-button-to-cta` · `ask-before-adding-to-fridge` | simulation-result: 결정 버튼 배치 | 1.1 · 2.1 | `src/pages/Result.tsx` · `src/styles/app.css` | `src/pages/ui.test.tsx` · 브라우저 320 · 375 · 768 · 1280px | 구현 완료 · 추가 변경분 구현 완료 |
-| REQ-138 | 행동 분석: GA4로 결정 행동 집계. 이벤트 · 동의 방식 `[확인 필요]`, CLAUDE.md §4 예외 승인 필요 **(신규)** | 사용자 결정 S2 · S3(2026-12-22) | (미생성) | | | | | 보류 (추후 작업) |
+| REQ-138 | 행동 분석: GA4로 결정 행동 집계. 이벤트 · 동의 방식 `[확인 필요]`. 외부 전송 금지 규칙은 삭제됨(2026-12-22), 설치는 REQ-142 **(신규)** | 사용자 결정 S2 · S3(2026-12-22) | (미생성) | | | | | 보류 (추후 작업) |
 | REQ-139 | 시연용 가입 상태: 개인정보 입력 없음, 기기에만 저장, 계산은 가입 없이 **(신규)** | 사용자 결정 A1 · A6 · A10(2026-12-22) | `ask-before-adding-to-fridge` | membership: 시연용 가입 상태 | 0.3 · 1.1 | `src/services/membership.ts` · `src/lib/storage.ts` · `src/components/JoinNotice.tsx` | `src/pages/membership.test.tsx` · 브라우저 375px | 구현 완료 |
 | REQ-140 | 가입하면서 추가: 시연 모드는 예시 데이터를 지우고 내 냉장고 모드로, 기존 기기는 데이터 유지 **(신규)** | 사용자 결정 A2 · A7 · A8 · A10(2026-12-22) | `ask-before-adding-to-fridge` | membership: 가입하면서 추가 | 1.1 · 2.1 | `src/services/membership.ts` `joinAndAdd` · `src/pages/Result.tsx` | `src/pages/membership.test.tsx` · 브라우저 375px | 구현 완료 |
 | REQ-141 | 재고 직접 등록의 마지막 저장에서 가입 요청 **(신규)** | 사용자 결정 A5 · A9 · A10(2026-12-22) | `ask-before-adding-to-fridge` | inventory-registration: 미가입자의 담기 | 2.2 | `src/pages/Register.tsx` | `src/pages/membership.test.tsx` · 브라우저 375px | 구현 완료 |
+| REQ-142 | GTM 설치: `index.html` · `landing.html`에 같은 Loop 전용 컨테이너(`GTM-5PM6TTZD`) 코드 **(신규)** | 사용자 결정 G1 ~ G4(2026-12-22) | `add-gtm` | analytics: GTM 설치 | 1.1 · 1.2 | `index.html` · `landing.html` | 브라우저 `/` · `/fridge` · `/landing.html` | 구현 완료 (배포 확인 대기) |
 
 > 태스크 번호는 각 change의 `tasks.md` 기준. 모든 change의 마지막 태스크는 이 문서 갱신이다.
 
@@ -130,3 +131,5 @@
 | 2026-12-22 | REQ-030 · 042 · 112 · 137 | `move-skip-button-to-cta` 구현(사용자 승인): 하단 3 : 7 버튼, 안 사기 확인 팝업, 기록 후 빈 `/simulate`로 이동, `removeDecision` 삭제. 테스트 257개 · 빌드 통과, 320 · 375 · 768 · 1280px 화면 확인 |
 | 2026-12-22 | REQ-005 · 030 · 042 · 046 · 100 · 103 · 132 · 137 · 139 ~ 141 | 신규 change `ask-before-adding-to-fridge` 명세 작성(사용자 요청: 구매 결정 뒤 냉장고 추가 여부를 묻고 회원가입 유도). 결정 A1 ~ A11 사용자 확인, A12 ~ A16 최종 검토 대기. REQ-139 ~ 141 신규. 코드 미변경, 구현 승인 대기 |
 | 2026-12-22 | REQ-005 · 030 · 042 · 046 · 100 · 103 · 132 · 137 · 139 ~ 141 | `ask-before-adding-to-fridge` 구현(사용자 승인, A12 ~ A16 포함): [샀어요] → 냉장고 추가 질문 시트, 시연용 가입, 등록 · 모드 전환 · 백업 불러오기의 가입 요청, 랜딩 문구 변경, CLAUDE.md §4 예외 추가. 테스트 271개 · 빌드 통과, 결과 시트 320 · 375 · 768 · 1280px, 등록 시트 · 랜딩 375px 화면 확인 |
+| 2026-12-22 | REQ-138 · 142 | 신규 change `add-gtm` 명세 작성(사용자 요청: Loop에 GTM 추가). 사용자 결정으로 CLAUDE.md §4의 외부 전송 금지 문구 삭제. 랜딩 포함(G4)과 구현 승인됨. 코드 미변경, 컨테이너 ID 대기 |
+| 2026-12-22 | REQ-142 | `add-gtm` 구현(사용자 승인): `index.html` · `landing.html`에 `GTM-5PM6TTZD` 설치. 테스트 271개 · 빌드 통과, 로컬 미리보기에서 GTM 로드 확인. 배포 확인 대기 |
