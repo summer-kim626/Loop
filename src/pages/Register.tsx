@@ -5,6 +5,7 @@ import { ExpiryLine } from '../components/ExpiryLine';
 import { Header } from '../components/Header';
 import { CheckIcon, SmallSearchIcon } from '../components/Icons';
 import { IngredientIcon } from '../components/IngredientIcon';
+import { JoinNotice, KEEP_TEXT } from '../components/JoinNotice';
 import { useToast } from '../components/Toast';
 import { findExactIngredient, getIngredient } from '../data/ingredients';
 import {
@@ -16,6 +17,7 @@ import { today } from '../lib/clock';
 import { newId } from '../lib/ids';
 import { eulReul } from '../lib/josa';
 import { getInventory, getMode, setInventory, useStored } from '../lib/storage';
+import { isMember, joinAndAdd } from '../services/membership';
 import { clearRegisterDraft, loadRegisterDraft, saveRegisterDraft } from '../services/registerDraft';
 import { suggest } from './SimulateInput';
 
@@ -31,12 +33,13 @@ export function Register() {
   const navigate = useNavigate();
   const toast = useToast();
   const real = useStored(getMode) === 'real';
+  const member = useStored(isMember);
   const t = today();
   const [draft, setDraft] = useState<RegisterDraft>(() => loadRegisterDraft(t));
   const [query, setQuery] = useState('');
   const [listOpen, setListOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  const [sheet, setSheet] = useState<null | 'date' | 'leave'>(null);
+  const [sheet, setSheet] = useState<null | 'date' | 'leave' | 'join'>(null);
   const listId = useId();
 
   /** 바뀔 때마다 작성 중 목록을 저장한다 (REQ-127 · design D7) */
@@ -68,7 +71,9 @@ export function Register() {
     else navigate('/fridge');
   };
 
+  /** 미가입자는 저장하기 전에 가입 시트를 거친다 (REQ-141) */
   const save = () => {
+    if (!member) { setSheet('join'); return; }
     const lots = toLots(draft, () => newId('lot'));
     if (!lots) return;
     const before = getInventory();
@@ -77,9 +82,18 @@ export function Register() {
       setInventory(before);
       return;
     }
+    finish(lots.length);
+  };
+
+  const joinAndSave = () => {
+    const lots = toLots(draft, () => newId('lot'));
+    if (lots && joinAndAdd(lots)) finish(lots.length);
+  };
+
+  const finish = (n: number) => {
     clearRegisterDraft();
     navigate('/fridge');
-    toast(`${lots.length}개를 냉장고에 담았어요`);
+    toast(`${n}개를 냉장고에 담았어요`);
   };
 
   return (
@@ -202,6 +216,16 @@ export function Register() {
             <p className="field-hint">오늘이나 그 이전 날짜만 고를 수 있어요.</p>
           </div>
           <button type="button" className="btn btn-primary btn-block" onClick={() => setSheet(null)}>확인</button>
+        </BottomSheet>
+      )}
+      {sheet === 'join' && (
+        <BottomSheet title="가입하고 냉장고에 담을까요?" onClose={() => setSheet(null)}>
+          <p className="sheet-text">{KEEP_TEXT}</p>
+          <JoinNotice />
+          <div className="lot-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setSheet(null)}>취소</button>
+            <button type="button" className="btn btn-primary" onClick={joinAndSave}>가입하고 담기</button>
+          </div>
         </BottomSheet>
       )}
       {sheet === 'leave' && (

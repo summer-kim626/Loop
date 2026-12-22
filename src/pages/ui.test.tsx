@@ -2,7 +2,7 @@ import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
-import { KEYS, getBackupMeta, getDemo, getInventory, getLogs, getMode, setBackupMeta, setDemo, setInventory, setMode, setProfile } from '../lib/storage';
+import { KEYS, getBackupMeta, getDemo, getInventory, getLogs, getMode, setBackupMeta, setDemo, setInventory, setMember, setMode, setProfile } from '../lib/storage';
 import { buildBackup } from '../services/backup';
 import { getDecisions, recordDecision, setDecisions } from '../services/decisions';
 import { session } from '../services/session';
@@ -88,6 +88,7 @@ describe('시연 패널 (REQ-003, REQ-004)', () => {
 });
 
 describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
+  beforeEach(() => { setMember({ joinedAt: TODAY }); });
   const openPanel = async (user: ReturnType<typeof renderApp>['user'], name = '시연') =>
     user.click(screen.getByRole('button', { name }));
   const backupFile = (v: unknown, name = 'loop-backup.json') => new File([JSON.stringify(v)], name, { type: 'application/json' });
@@ -313,6 +314,7 @@ describe('입력 (REQ-030 ~ REQ-033)', () => {
 });
 
 describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
+  beforeEach(() => { setMember({ joinedAt: TODAY }); });
   it('취소하면 입력 화면에 값이 그대로', async () => {
     fillScenario('chicken');
     const { user } = renderApp('/simulate');
@@ -348,10 +350,10 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByRole('heading', { level: 1, name: /15끼/ })).toBeInTheDocument();
     expect(screen.getByText('집에 이미 9끼 있어요')).toBeInTheDocument();
     expect(screen.queryByText(/나눠서 냉동/)).toBeNull();
-    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
     await user.clear(screen.getByLabelText('양 (개)'));
     await user.type(screen.getByLabelText('양 (개)'), '10');
-    await user.click(screen.getByRole('button', { name: '확인' }));
+    await user.click(screen.getByRole('button', { name: '추가하기' }));
     expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ ingredientId: 'egg', choice: 'buy' }]);
   });
   it('담기 시트: 양 입력과 예상 기한 한 줄만, 새우는 냉장 기준 · 냉동 안내 (REQ-046 · REQ-129)', async () => {
@@ -359,14 +361,14 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.getAllByRole('textbox')).toHaveLength(1);
     expect(sheet.queryByLabelText(/소비기한|보관 방법/)).toBeNull();
     expect(sheet.getByText(/^냉장 기준 약 1일 · /)).toBeInTheDocument();
     expect(sheet.getByText('예상')).toBeInTheDocument();
     expect(sheet.getByText('냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요')).toBeInTheDocument();
-    await user.click(sheet.getByRole('button', { name: '확인' }));
+    await user.click(sheet.getByRole('button', { name: '추가하기' }));
     expect(getInventory().at(-1)).toMatchObject({ ingredientId: 'shrimp', storage: 'fridge', expiresAt: addDays(TODAY, 1), expiryUserSet: false });
   });
   it.each([['닭다리살', 'chicken_thigh', true], ['소고기', 'beef', true], ['양파', 'onion', false]] as const)('담기 시트 냉동 안내: %s', async (name, ingredientId, shown) => {
@@ -374,7 +376,7 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
     const hint = within(screen.getByRole('dialog')).queryByText('냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요');
     expect(hint !== null).toBe(shown);
   });
@@ -423,7 +425,7 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     await openResult();
     const skip = screen.getByRole('button', { name: '안 살게요' });
     const buttons = within(skip.parentElement!).getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['안 살게요', '샀어요, 냉장고에 담기']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['안 살게요', '샀어요']);
     expect(skip.closest('.cta-bar')).not.toBeNull();
     expect(skip).not.toHaveClass('btn-primary');
     expect(screen.queryByRole('region', { name: '내 결정' })).toBeNull();
@@ -452,7 +454,7 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
   it('담기 시트를 닫고 안 사기 확인 → 기록 1건 · 토스트 · 빈 입력 화면 (REQ-042 · REQ-030)', async () => {
     const user = await openResult();
     const before = getInventory();
-    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
     await user.click(screen.getByRole('button', { name: '닫기' }));
     await user.click(screen.getByRole('button', { name: '안 살게요' }));
     await user.click(screen.getByRole('button', { name: '네, 안 살게요' }));
@@ -473,17 +475,17 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByRole('button', { name: '분석하기' })).toBeInTheDocument();
     act(() => setDecisions([])); // 저장 실패 때 메모리에 남은 기록이 다음 테스트로 넘어가지 않게 비운다
   });
-  it('샀어요, 냉장고에 담기 → 재고 추가 · 홈 이동 / 닫기는 변화 없음', async () => {
+  it('가입자: 샀어요 → 추가하기 → 재고 추가 · 홈 이동 / 닫기는 변화 없음', async () => {
     fillScenario('onion');
     const before = getInventory().length;
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
     expect(getInventory().length).toBe(before);
-    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
-    await user.click(screen.getByRole('button', { name: '확인' }));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
+    await user.click(screen.getByRole('button', { name: '추가하기' }));
     expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'buy' }]);
     expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toHaveLength(1);
     const added = getInventory().find((l) => l.ingredientId === 'onion')!;

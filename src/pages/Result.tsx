@@ -5,10 +5,11 @@ import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
 import { InfoIcon } from '../components/Icons';
+import { JoinNotice, KEEP_TEXT } from '../components/JoinNotice';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
-import { STORAGE_LABEL, type Storage } from '../data/types';
+import { STORAGE_LABEL, type InventoryLot, type Storage } from '../data/types';
 import { QUESTIONS } from '../domain/answers';
 import { matchRecipes } from '../domain/recipes';
 import { simulate, type SimulationInput } from '../domain/simulate';
@@ -18,6 +19,7 @@ import { baseUnitLabel, formatBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
 import { recordDecision } from '../services/decisions';
 import { clearDraft } from '../services/draft';
+import { isMember, joinAndAdd } from '../services/membership';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, setInventory, setProfile, useStored } from '../lib/storage';
 
@@ -35,6 +37,7 @@ export function Result() {
   const [shown, setShown] = useState<ShownResult | null>(session.shown);
   const inventory = useStored(getInventory);
   const profile = useStored(getProfile);
+  const member = useStored(isMember);
   const [editOpen, setEditOpen] = useState(false);
   const [storeOpen, setStoreOpen] = useState(false);
   const [skipOpen, setSkipOpen] = useState(false);
@@ -79,6 +82,28 @@ export function Result() {
     session.shown = null;
     toast('안 사기로 기록했어요');
     navigate('/simulate', { replace: true });
+  };
+
+  /** 샀어요 확정: 추가 여부와 상관없이 기록하고 홈으로 (REQ-042 · REQ-046) */
+  const finishBuy = (message: string) => {
+    recordDecision(shown.resultId, r.ingredientId, 'buy');
+    clearDraft();
+    session.shown = null;
+    toast(message);
+    navigate('/', { replace: true });
+  };
+
+  const addToFridge = (q: number, expiresAt: string) => {
+    const lot: InventoryLot = {
+      id: newId('lot'), ingredientId: r.ingredientId, quantityBase: q, displayLabel: formatBase(q, ing.baseUnit),
+      purchasedAt: today(), storage: r.storage, expiresAt, expiryUserSet: false,
+    };
+    if (member) {
+      setInventory([...getInventory(), lot]);
+      finishBuy('냉장고에 추가했어요');
+    } else if (joinAndAdd([lot])) {
+      finishBuy('가입하고 냉장고에 추가했어요');
+    }
   };
 
   return (
@@ -207,7 +232,7 @@ export function Result() {
         {/* 결정 버튼: 안 살게요 3 : 샀어요 7 (REQ-137) */}
         <div className="decide-actions">
           <button type="button" className="btn btn-skip" onClick={() => setSkipOpen(true)}>안 살게요</button>
-          <button type="button" className="btn btn-primary" onClick={() => setStoreOpen(true)}>샀어요, 냉장고에 담기</button>
+          <button type="button" className="btn btn-primary" onClick={() => setStoreOpen(true)}>샀어요</button>
         </div>
       </div>
 
@@ -227,18 +252,8 @@ export function Result() {
       {storeOpen && (
         <StoreSheet unit={unit} quantity={r.quantityBase} storage={r.storage} expiryDays={c.expiry_days}
           onClose={() => setStoreOpen(false)}
-          freezeHint={r.freezeDays !== null}
-          onConfirm={(q, expiresAt) => {
-            setInventory([...getInventory(), {
-              id: newId('lot'), ingredientId: r.ingredientId, quantityBase: q, displayLabel: formatBase(q, ing.baseUnit),
-              purchasedAt: today(), storage: r.storage, expiresAt, expiryUserSet: false,
-            }]);
-            recordDecision(shown.resultId, r.ingredientId, 'buy');
-            clearDraft();
-            session.shown = null;
-            toast('냉장고에 담았어요');
-            navigate('/');
-          }} />
+          freezeHint={r.freezeDays !== null} member={member}
+          onAdd={addToFridge} onSkipAdd={() => finishBuy('산 것으로 기록했어요')} />
       )}
     </>
   );
@@ -281,17 +296,18 @@ function BasisSheet({ unit, portion, onClose, onSave }: {
   );
 }
 
-/** 담기 시트: 양만 입력. 보관 방법 · 소비기한은 등록 화면과 같은 규칙으로 읽기 전용 (REQ-046 · REQ-129) */
-function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, onClose, onConfirm }: {
-  unit: string; quantity: number; storage: Storage; expiryDays: number; freezeHint: boolean; onClose: () => void;
-  onConfirm: (q: number, expiresAt: string) => void;
+/** 냉장고 추가 질문 시트: 양만 입력. 보관 방법 · 소비기한은 등록 화면과 같은 규칙으로 읽기 전용 (REQ-046 · REQ-129) */
+function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, member, onClose, onAdd, onSkipAdd }: {
+  unit: string; quantity: number; storage: Storage; expiryDays: number; freezeHint: boolean; member: boolean; onClose: () => void;
+  onAdd: (q: number, expiresAt: string) => void; onSkipAdd: () => void;
 }) {
   const [q, setQ] = useState(String(quantity));
   const t = today();
   const expiresAt = addDays(t, expiryDays);
   const valid = Number(q) > 0;
   return (
-    <BottomSheet title="냉장고에 담기" onClose={onClose}>
+    <BottomSheet title="냉장고에 추가할까요?" onClose={onClose}>
+      <p className="sheet-text">{KEEP_TEXT}</p>
       <div className="field">
         <label className="field-label" htmlFor="s-qty">양 ({unit})</label>
         <input id="s-qty" className="input" inputMode="decimal" value={q} onChange={(e) => setQ(e.target.value.replace(/[^\d.]/g, ''))} />
@@ -300,8 +316,10 @@ function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, onClose, 
         <ExpiryLine storage={storage} expiresAt={expiresAt} purchasedAt={t} />
         {freezeHint && <p className="field-hint">냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요</p>}
       </div>
+      {!member && <JoinNotice />}
       <button type="button" className="btn btn-primary btn-block" aria-disabled={!valid} disabled={!valid}
-        onClick={() => onConfirm(Number(q), expiresAt)}>확인</button>
+        onClick={() => onAdd(Number(q), expiresAt)}>{member ? '추가하기' : '가입하고 추가하기'}</button>
+      <button type="button" className="btn btn-ghost btn-block" onClick={onSkipAdd}>추가 안 할게요</button>
     </BottomSheet>
   );
 }

@@ -15,6 +15,8 @@ export const KEYS = {
   backupMeta: 'loop:v1:backup-meta',
   /** 재고 등록 화면의 작성 중 목록 (inventory-registration design D7) */
   registerDraft: 'loop:v1:register-draft',
+  /** 시연용 가입 여부. 백업에는 넣지 않는다 (membership design D1) */
+  member: 'loop:v1:member',
 } as const;
 
 /** 내 냉장고 모드에서 손상된 저장값을 옮겨 두는 키 접두사 (data-backup design D2) */
@@ -162,6 +164,13 @@ export const setMode = (v: AppMode) => {
   write(KEYS.mode, v);
 };
 export const isRealMode = () => getMode() === 'real';
+
+/* ---------- 시연용 가입 (REQ-139 · membership design D1) ---------- */
+export interface Member { joinedAt: string | null }
+const isMemberValue = (v: unknown): v is Member => isObj(v) && (v.joinedAt === null || isStr(v.joinedAt));
+const GUEST: Member = { joinedAt: null };
+export const getMember = () => read(KEYS.member, isMemberValue, () => GUEST);
+export const setMember = (v: Member) => write(KEYS.member, v);
 
 export interface BackupMeta {
   lastExportAt?: string;

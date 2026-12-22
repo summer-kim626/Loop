@@ -1,12 +1,14 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BottomSheet } from './BottomSheet';
+import { JOIN_TEXT } from './JoinNotice';
 import { ScenarioPicker } from './ScenarioPicker';
 import { useToast } from './Toast';
 import { FAILURE_LABEL, type FailureType } from '../data/types';
 import { getScenario, type ScenarioId } from '../data/scenarios';
 import { clearAll, getBackupMeta, getDemo, getInventory, getMode, setDemo, setMode, useStored } from '../lib/storage';
 import { applyScenario } from '../services/scenario';
+import { isMember, join } from '../services/membership';
 import {
   applyBackup, BACKUP_ERROR_TEXT, daysSinceExport, downloadBackup, exportedDate, lastExportLabel, parseBackup,
   readFileText, requestPersist, shouldSuggestBackup, startEmpty, type BackupError, type BackupFile,
@@ -26,6 +28,8 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   const inventory = useStored(getInventory);
   const meta = useStored(getBackupMeta);
   const real = mode === 'real';
+  const member = useStored(isMember);
+  const joinLabel = (label: string) => (member ? label : `가입하고 ${label}`);
   const navigate = useNavigate();
   const toast = useToast();
   const [pending, setPending] = useState<ScenarioId | null>(null);
@@ -44,6 +48,8 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   };
 
   const toReal = (empty: boolean) => {
+    // 가입 전에는 시연 모드만 쓴다. 가입을 저장하지 못하면 바꾸지 않는다 (REQ-100)
+    if (!member && !join()) return;
     if (empty) startEmpty();
     else setMode('real');
     setConfirmMode(false);
@@ -72,7 +78,7 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   };
 
   const confirmImport = () => {
-    if (!preview) return;
+    if (!preview || (!member && !join())) return;
     applyBackup(preview);
     setPreview(null);
     void requestPersist();
@@ -99,8 +105,9 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
           ) : (
             <div className="stack">
               <div className="notice notice-warning">내 냉장고로 쓰면 예시 데이터를 채우지 않아요. 어떻게 시작할까요?</div>
-              <button type="button" className="btn btn-primary btn-block" onClick={() => toReal(true)}>빈 냉장고로 시작</button>
-              <button type="button" className="btn btn-secondary btn-block" onClick={() => toReal(false)}>지금 데이터 그대로 쓰기</button>
+              {!member && <p className="field-hint">{JOIN_TEXT}</p>}
+              <button type="button" className="btn btn-primary btn-block" onClick={() => toReal(true)}>{joinLabel('빈 냉장고로 시작')}</button>
+              <button type="button" className="btn btn-secondary btn-block" onClick={() => toReal(false)}>{joinLabel('지금 데이터 그대로 쓰기')}</button>
               <button type="button" className="btn btn-ghost btn-block" onClick={() => setConfirmMode(false)}>취소</button>
             </div>
           )
@@ -185,9 +192,10 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
               {exportedDate(preview)}에 내보낸 파일이에요. 재고 {preview.data.inventory.length}건 · 소비 이력 {preview.data.consumptionLog.length}건 · 결정 기록 {preview.data.decisions.length}건.
               지금 데이터를 이 파일 내용으로 바꿀까요?
             </div>
+            {!member && <p className="field-hint">{JOIN_TEXT}</p>}
             <div className="row">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview(null)}>취소</button>
-              <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={confirmImport}>파일 내용으로 바꾸기</button>
+              <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={confirmImport}>{joinLabel('파일 내용으로 바꾸기')}</button>
             </div>
           </div>
         )}

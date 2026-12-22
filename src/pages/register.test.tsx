@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
-import { getInventory, getLogs, setInventory, setMode } from '../lib/storage';
+import { getInventory, getLogs, setInventory, setMember, setMode } from '../lib/storage';
 import { STORAGE_ERROR_TEXT } from '../components/StorageErrorNotice';
 import { lot } from '../test/fixtures';
 import { loadRegisterDraft } from '../services/registerDraft';
@@ -10,7 +10,7 @@ import { loadRegisterDraft } from '../services/registerDraft';
 /** 재고 등록 스펙 시나리오의 "오늘" */
 const T = '2026-12-15';
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${T}T03:00:00Z`)); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${T}T03:00:00Z`)); setMember({ joinedAt: T }); });
 afterEach(() => { vi.useRealTimers(); setNow(null); vi.restoreAllMocks(); });
 
 const nav = () => within(screen.getByRole('navigation', { name: '주 메뉴' }));
