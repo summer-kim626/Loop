@@ -50,11 +50,6 @@ export function recordDecision(resultId: string, ingredientId: string | null, ch
   write(KEYS.decisions, existing ? list.map((r) => (r.resultId === resultId ? rec : r)) : [...list, rec]);
 }
 
-/** [이번엔 안 살게요] 되돌리기 (REQ-042, design D11) */
-export function removeDecision(resultId: string): void {
-  write(KEYS.decisions, getDecisions().filter((r) => r.resultId !== resultId));
-}
-
 export function countThisWeek(list: DecisionRecord[], t = today()): number {
   const start = startOfWeek(t);
   return list.filter((r) => r.date >= start && r.date <= t).length;

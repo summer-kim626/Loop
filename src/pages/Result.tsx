@@ -4,7 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
-import { CheckIcon, InfoIcon } from '../components/Icons';
+import { InfoIcon } from '../components/Icons';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
@@ -16,7 +16,7 @@ import { mealsNowCalculator } from '../domain/recipes';
 import { addDays, today } from '../lib/clock';
 import { baseUnitLabel, formatBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
-import { getDecisions, recordDecision, removeDecision } from '../services/decisions';
+import { recordDecision } from '../services/decisions';
 import { clearDraft } from '../services/draft';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, setInventory, setProfile, useStored } from '../lib/storage';
@@ -33,11 +33,11 @@ export function Result() {
   const navigate = useNavigate();
   const toast = useToast();
   const [shown, setShown] = useState<ShownResult | null>(session.shown);
-  const decisions = useStored(getDecisions);
   const inventory = useStored(getInventory);
   const profile = useStored(getProfile);
   const [editOpen, setEditOpen] = useState(false);
   const [storeOpen, setStoreOpen] = useState(false);
+  const [skipOpen, setSkipOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (!shown) return <Navigate to="/simulate" replace />;
@@ -45,7 +45,6 @@ export function Result() {
   const c = r.calc;
   const ing = getIngredient(r.ingredientId)!;
   const unit = baseUnitLabel(ing.baseUnit);
-  const choice = decisions.find((d) => d.resultId === shown.resultId)?.choice;
   const recipes = matchRecipes(r.ingredientId, r.quantityBase, inventory, profile, today());
 
   const restMeals = c.meals_total - (c.meals_now ?? 0);
@@ -71,6 +70,15 @@ export function Result() {
   const ask = (q: string) => {
     session.pending = { input: { ...input, question: q } };
     navigate('/simulate/analyzing');
+  };
+
+  /** 안 사기 확정: 기록 · 초안 삭제 후 입력 화면으로 (REQ-042 · REQ-030) */
+  const confirmSkip = () => {
+    recordDecision(shown.resultId, r.ingredientId, 'skip');
+    clearDraft();
+    session.shown = null;
+    toast('안 사기로 기록했어요');
+    navigate('/simulate', { replace: true });
   };
 
   return (
@@ -102,20 +110,6 @@ export function Result() {
           {c.meals_in_stock > 0 && <p className="answer-stock"><InfoIcon /> 집에 이미 {c.meals_in_stock}끼 있어요</p>}
           {c.meals_now !== null && c.meals_total > 0 && <MealBlocks now={c.meals_now} total={c.meals_total} />}
           <p className="estimate"><InfoIcon /> 끼니 수와 소비기한은 추정값이에요</p>
-        </section>
-
-        {/* 결정 — 산 경우는 담기 확인이 결정, 안 사는 경우만 버튼 (REQ-042, design D11) */}
-        <section className="decide" aria-label="내 결정">
-          <button type="button" className="skip-btn" aria-pressed={choice === 'skip'}
-            onClick={() => {
-              if (choice === 'skip') { removeDecision(shown.resultId); toast('기록을 지웠어요'); }
-              else { recordDecision(shown.resultId, r.ingredientId, 'skip'); toast('안 사기로 기록했어요'); }
-            }}>
-            {choice === 'skip' && <CheckIcon width={18} height={18} aria-hidden />}
-            이번엔 안 살게요
-          </button>
-          {choice === 'skip' && <p className="decide-done" role="status">안 사기로 기록했어요. 다시 누르면 지워져요</p>}
-          <p className="small muted decide-note">냉장고에 담으면 산 것으로 기록돼요</p>
         </section>
 
         </div>
@@ -209,13 +203,26 @@ export function Result() {
       </main>
 
       {/* ⑦ 하단 CTA — 구매 · 장바구니 버튼 없음 (REQ-046) */}
-      <div className="cta-bar" style={{ flexDirection: 'row' }}>
-        <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => setStoreOpen(true)}>샀어요, 냉장고에 담기</button>
+      <div className="cta-bar">
+        {/* 결정 버튼: 안 살게요 3 : 샀어요 7 (REQ-137) */}
+        <div className="decide-actions">
+          <button type="button" className="btn btn-skip" onClick={() => setSkipOpen(true)}>안 살게요</button>
+          <button type="button" className="btn btn-primary" onClick={() => setStoreOpen(true)}>샀어요, 냉장고에 담기</button>
+        </div>
       </div>
 
       {editOpen && (
         <BasisSheet unit={unit} portion={Math.round(r.basis.portionBase)}
           onClose={() => setEditOpen(false)} onSave={applyBasis} />
+      )}
+      {skipOpen && (
+        <BottomSheet title={`${r.ingredientName} ${r.quantityLabel}, 안 살까요?`} onClose={() => setSkipOpen(false)}>
+          <p className="sheet-text">안 사기로 기록하고 입력한 내용은 지워요.</p>
+          <div className="lot-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setSkipOpen(false)}>취소</button>
+            <button type="button" className="btn btn-primary" onClick={confirmSkip}>네, 안 살게요</button>
+          </div>
+        </BottomSheet>
       )}
       {storeOpen && (
         <StoreSheet unit={unit} quantity={r.quantityBase} storage={r.storage} expiryDays={c.expiry_days}

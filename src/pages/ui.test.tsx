@@ -4,9 +4,11 @@ import { renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
 import { KEYS, getBackupMeta, getDemo, getInventory, getLogs, getMode, setBackupMeta, setDemo, setInventory, setMode, setProfile } from '../lib/storage';
 import { buildBackup } from '../services/backup';
-import { recordDecision } from '../services/decisions';
+import { getDecisions, recordDecision, setDecisions } from '../services/decisions';
+import { session } from '../services/session';
+import { STORAGE_ERROR_TEXT } from '../components/StorageErrorNotice';
 import { TIMEOUT_MS } from '../services/analyze';
-import { saveDraft, EMPTY_DRAFT } from '../services/draft';
+import { loadDraft, saveDraft, EMPTY_DRAFT } from '../services/draft';
 import { getScenario } from '../data/scenarios';
 import { applyScenario } from '../services/scenario';
 import { lot, profile, TODAY } from '../test/fixtures';
@@ -24,7 +26,7 @@ describe('셸 (REQ-001, REQ-005)', () => {
   it('반응형 레이아웃 규칙: 440px 고정 없음 · 768 레일 · 1024 사이드바 (REQ-001 · REQ-110 · REQ-111)', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8')
       + readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8');
-    expect(css).not.toContain('440px');
+    expect(css).not.toMatch(/max-width:\s*440px|--app-max/);
     expect(css).toMatch(/\.app \{[^}]*grid-template-columns: var\(--nav-w\)/);
     expect(css).toMatch(/@media \(min-width: 768px\) \{\s*:root \{ --nav-w: 88px/);
     expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*:root \{ --nav-w: 232px; --content-max: 1120px/);
@@ -337,14 +339,6 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByText('바로 만들 수 있어요')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /장바구니|구매하기/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /그대로 살게요|줄여서 살게요/ })).toBeNull();
-    const skip = screen.getByRole('button', { name: '이번엔 안 살게요' });
-    await user.click(skip);
-    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'skip' }]);
-    expect(skip).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('안 사기로 기록했어요. 다시 누르면 지워져요')).toBeInTheDocument();
-    await user.click(skip);
-    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toHaveLength(0);
-    expect(skip).toHaveAttribute('aria-pressed', 'false');
   });
   it('③ 결과: 15끼 · 집에 이미 9끼, 적게 담아도 샀어요로 기록 (REQ-042 · REQ-136)', async () => {
     fillScenario('egg');
@@ -418,6 +412,67 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     await flush();
     expect(screen.getByLabelText('질문과 답')).toHaveTextContent('냉동하면 약 60일까지 보관할 수 있어요');
   });
+  const openResult = async () => {
+    fillScenario('onion');
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    return user;
+  };
+  it('결정 버튼: 하단에 안 살게요 → 샀어요 순서로 나란히 (REQ-137)', async () => {
+    await openResult();
+    const skip = screen.getByRole('button', { name: '안 살게요' });
+    const buttons = within(skip.parentElement!).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['안 살게요', '샀어요, 냉장고에 담기']);
+    expect(skip.closest('.cta-bar')).not.toBeNull();
+    expect(skip).not.toHaveClass('btn-primary');
+    expect(screen.queryByRole('region', { name: '내 결정' })).toBeNull();
+    expect(screen.queryByText('냉장고에 담으면 산 것으로 기록돼요')).toBeNull();
+  });
+  it('안 살게요 팝업: 취소 · 닫기 · 바깥 · Esc는 기록 없이 결과에 그대로 (REQ-042)', async () => {
+    const user = await openResult();
+    const draft = localStorage.getItem(KEYS.draft);
+    expect(draft).not.toBeNull();
+    const closers = [
+      () => user.click(screen.getByRole('button', { name: '취소' })),
+      () => user.click(screen.getByRole('button', { name: '닫기' })),
+      () => user.click(document.querySelector('.scrim')!),
+      () => user.keyboard('{Escape}'),
+    ];
+    for (const close of closers) {
+      await user.click(screen.getByRole('button', { name: '안 살게요' }));
+      expect(screen.getByRole('dialog', { name: '양파 1kg, 안 살까요?' })).toBeInTheDocument();
+      await close();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('heading', { level: 1, name: /10끼/ })).toBeInTheDocument();
+      expect(getDecisions()).toHaveLength(0);
+      expect(localStorage.getItem(KEYS.draft)).toBe(draft);
+    }
+  });
+  it('담기 시트를 닫고 안 사기 확인 → 기록 1건 · 토스트 · 빈 입력 화면 (REQ-042 · REQ-030)', async () => {
+    const user = await openResult();
+    const before = getInventory();
+    await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.click(screen.getByRole('button', { name: '닫기' }));
+    await user.click(screen.getByRole('button', { name: '안 살게요' }));
+    await user.click(screen.getByRole('button', { name: '네, 안 살게요' }));
+    expect(getDecisions()).toMatchObject([{ ingredientId: 'onion', choice: 'skip' }]);
+    expect(getInventory()).toEqual(before);
+    expect(screen.getByText('안 사기로 기록했어요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '분석하기' })).toBeInTheDocument();
+    expect(loadDraft()).toEqual(EMPTY_DRAFT);
+    expect(session.shown).toBeNull();
+  });
+  it('안 사기 저장 실패: 안내를 보여 주고 입력 화면으로 이동 (REQ-042)', async () => {
+    const user = await openResult();
+    await user.click(screen.getByRole('button', { name: '안 살게요' }));
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    await user.click(screen.getByRole('button', { name: '네, 안 살게요' }));
+    spy.mockRestore();
+    expect(screen.getByText(STORAGE_ERROR_TEXT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '분석하기' })).toBeInTheDocument();
+    act(() => setDecisions([])); // 저장 실패 때 메모리에 남은 기록이 다음 테스트로 넘어가지 않게 비운다
+  });
   it('샀어요, 냉장고에 담기 → 재고 추가 · 홈 이동 / 닫기는 변화 없음', async () => {
     fillScenario('onion');
     const before = getInventory().length;
@@ -427,7 +482,6 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
     expect(getInventory().length).toBe(before);
-    await user.click(screen.getByRole('button', { name: '이번엔 안 살게요' }));
     await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
     await user.click(screen.getByRole('button', { name: '확인' }));
     expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'buy' }]);
@@ -582,7 +636,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(screen.getByText(/냉장 보관 시 평균/)).toBeInTheDocument();
     await flush();
   });
-  it('결과: 큰 끼니 숫자 · 냉장고 진행 막대 · 기록 안내 · 레시피 구역 끼니 수', async () => {
+  it('결과: 큰 끼니 숫자 · 냉장고 진행 막대 · 레시피 구역 끼니 수', async () => {
     fillScenario('onion');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
@@ -590,7 +644,6 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(screen.getByText('10끼', { selector: '.meals-hero b' })).toBeInTheDocument();
     const meter = screen.getByRole('meter', { name: '지금 냉장고 재료로 가능한 끼니' });
     expect(meter).toHaveAttribute('aria-valuemax', '10');
-    expect(screen.getByText('냉장고에 담으면 산 것으로 기록돼요')).toBeInTheDocument();
     const now = Number(meter.getAttribute('aria-valuenow'));
     expect(screen.getByText('바로 만들 수 있어요').parentElement).toHaveTextContent(`${now}끼`);
     if (now < 10) {
@@ -598,7 +651,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
       for (const el of rest.querySelectorAll('.recipe-servings')) expect(Number(el.textContent!.replace('끼', ''))).toBeLessThanOrEqual(10 - now);
     }
   });
-  it('결과 위계(D10): 끼니 블록 칸 수 = 총 끼니 · 채운 칸 = 지금 재료, 결정 구역은 답 패널 밖, 근거 행에 지금 재료 지표 없음', async () => {
+  it('결과 위계(D10): 끼니 블록 칸 수 = 총 끼니 · 채운 칸 = 지금 재료, 결정 버튼은 답 패널 밖, 근거 행에 지금 재료 지표 없음', async () => {
     fillScenario('chicken');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
@@ -610,7 +663,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(meter.querySelectorAll('span.on')).toHaveLength(now);
     const answer = screen.getByRole('heading', { level: 1 }).closest('section')!;
     expect(answer).toHaveClass('answer');
-    expect(answer).not.toContainElement(screen.getByRole('region', { name: '내 결정' }));
+    expect(answer).not.toContainElement(screen.getByRole('button', { name: '안 살게요' }));
     expect(screen.queryByText('지금 재료로 바로')).toBeNull();
     expect(screen.getByText('한 끼당 가격 비교').closest('section')).toContainElement(screen.getByRole('heading', { name: '이렇게 계산했어요' }));
   });
