@@ -18,6 +18,8 @@
 | N-07 | 아이디어 발산 | Day05. 아이디어 발산 | https://app.notion.com/p/42adb552eeff80d98495e59e5b52947a |
 | N-08 | MVP 범위 결정 | Day06. 아이디어수렴과 MVP 범위 결정 | https://app.notion.com/p/42bdb552eeff808fb414e2138b0b9b74 |
 | N-09 | PRD & 서비스 정책서 | Day10. 운영 정책서 (정책 P-xx · AI Spec Sheet · Fallback E-xx) | https://app.notion.com/p/432db552eeff804f990cc6f371ef046e |
+| N-10 | 실습 교안 (Loop 기획 원본 아님) | DAY 6 · 광고비를 쓰기 전에 (워크북) | https://app.notion.com/p/43eb77b049618098bc21d56797e08bed |
+| N-11 | 실습 교안 (Loop 기획 원본 아님) | DAY 6 _ 검색 광고와 전환 추적 _ 이론 가이드 | https://app.notion.com/p/43eb77b0496180a0b4cbfd8a07255817 |
 
 > 원본 목록에 Day 04 링크가 두 번 들어 있어 하나(N-04)로 합쳤다.
 > N-07 ~ N-09는 메인 페이지(N-00) 하위에 있던 문서로, 2026-12-14 사용자 확인 후 추가했다.
@@ -110,3 +112,4 @@
 | 2026-12-22 | Notion N-05 · N-09 재조회 실패 기록 |
 | 2026-12-22 | Jira(J-01) 사용 중단. 개발 범위 · 진행 상태의 기준을 OpenSpec tasks와 RTM으로 변경 |
 | 2026-12-22 | 소비기한 기준 자료 W-01 · W-02 등록 |
+| 2026-12-22 | 실습 교안 N-10 · N-11(Day 06) 등록. 커넥터로는 열리지 않아 브라우저로 조회 |
