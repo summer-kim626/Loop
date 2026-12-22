@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyze, TIMEOUT_MS } from './analyze';
 import { getFailStreak } from './failStreak';
 import { suggestCandidates } from './candidates';
-import { countThisWeek, recordDecision, getDecisions, removeDecision } from './decisions';
+import { countThisWeek, recordDecision, getDecisions } from './decisions';
 import { validateDraft } from './validation';
 import { EMPTY_DRAFT } from './draft';
 import { KEYS, setDemo } from '../lib/storage';
@@ -96,8 +96,6 @@ describe('candidates · decisions · validation', () => {
     expect(getDecisions()).toHaveLength(1);
     expect(getDecisions()[0].choice).toBe('buy');
     expect(getDecisions()[0]).not.toHaveProperty('systemVerdict');
-    removeDecision('res-1');
-    expect(getDecisions()).toHaveLength(0);
   });
   it('판정이 든 이전 기록도 지우지 않고 읽고 센다 (REQ-042)', () => {
     const old = (id: string, choice: string) => ({ id, resultId: id, date: TODAY, ingredientId: 'egg', systemVerdict: 'reduce', choice });
