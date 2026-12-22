@@ -1,5 +1,7 @@
 # Proposal — add-simulation-result
 
+> **변경 예정 (2026-12-22):** [샀어요, 냉장고에 담기] 시트의 보관 방법 · 소비기한 입력(REQ-046)은 [`simplify-inventory-registration`](../simplify-inventory-registration/proposal.md)이 대체한다.
+
 ## Why
 
 Loop의 핵심 지표(NSM)는 "사기 전 확인 후 결정한 횟수"다(N-05). 계산 엔진이 만든 숫자와 판정을 사용자가 믿고 고를 수 있도록, 분석 진행 · 판정 · 근거 · 추정 고지를 보여 주고 근거를 고쳐 바로 다시 계산하게 한다. 구매는 끝까지 사용자가 직접 결정한다.
