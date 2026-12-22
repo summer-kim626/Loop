@@ -261,14 +261,12 @@ button { cursor: pointer; }
 
 /* ---------- 결과 정보 위계 (design D10): 답 → 결정 → 근거 → 활용 ---------- */
 .page.result { gap: 24px; }
-.answer { border-radius: var(--radius-lg); padding: 18px 18px 16px; background: var(--color-muted-soft); }
-.answer-buy { background: var(--color-success-soft); }
-.answer-reduce { background: var(--color-warning-soft); }
-.answer-skip { background: var(--color-danger-soft); }
-.answer .badge { background: var(--color-surface); }
-.answer-item { font-size: 14px; font-weight: 600; }
+.answer { border-radius: var(--radius-lg); padding: 18px 18px 16px; background: var(--color-surface); box-shadow: var(--shadow-card); }
+.answer-expiry { margin: 10px 0 0; font-size: 20px; line-height: 1.35; font-weight: 800; }
+.answer-sub { margin: 4px 0 0; font-size: 15px; }
+.answer-stock { margin: 10px 0 0; display: flex; align-items: center; gap: 6px; font-weight: 700; }
 .verdict-title { margin: 14px 0 0; font-size: 24px; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; }
-.meals-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 10px 0 0; }
+.meals-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 15px; }
 .meals-hero b { font-size: 40px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .meals-hero span { font-weight: 600; }
 .meter { margin: 14px 0 0; }
@@ -279,10 +277,6 @@ button { cursor: pointer; }
 .meter-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 8px 0 0; font-size: 13px; }
 .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .key:not(:first-child) { margin-left: 8px; }
-.reasons {
-  margin: 14px 0 0; padding: 12px 0 0 18px; display: flex; flex-direction: column; gap: 4px;
-  border-top: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
-}
 .estimate { margin: 10px 0 0; }
 
 .decide { display: flex; flex-direction: column; gap: 10px; }

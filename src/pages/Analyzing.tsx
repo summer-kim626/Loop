@@ -7,6 +7,7 @@ import { RECIPES } from '../data/recipes';
 import { getIngredient, findExactIngredient } from '../data/ingredients';
 import { STORAGE_LABEL } from '../data/types';
 import { resolvePortion } from '../domain/portion';
+import { stockStorage } from '../domain/inventory';
 import { expiryDaysOf, freshStock, type SimulationInput } from '../domain/simulate';
 import { today } from '../lib/clock';
 import { formatBase } from '../lib/format';
@@ -39,7 +40,7 @@ export function stepDetails(input: SimulationInput): (string | null)[] {
   const recipeText = names.length === 0 ? '냉장고 재료 확인 중'
     : names.length <= 2 ? `${names.join(', ')} 확인 중`
       : `${names.slice(0, 2).join(', ')} 외 ${names.length - 2}개 재료 확인 중`;
-  return [`${STORAGE_LABEL[ing.defaultStorage]} 보관 시 평균 ${daysText(expiryDaysOf(ing))}`, portionText, recipeText, null];
+  return [`${STORAGE_LABEL[stockStorage(ing)]} 보관 시 평균 ${daysText(expiryDaysOf(ing))}`, portionText, recipeText, null];
 }
 
 /** SIM-02 분석 중 (REQ-040) */
@@ -63,7 +64,7 @@ export function Analyzing() {
           session.error = null;
           session.shown = {
             resultId: newId('res'), input: req.input, result: out.result, answer: out.answer,
-            question: req.input.question, lowConfidence: out.lowConfidence, reducedView: false,
+            question: req.input.question, lowConfidence: out.lowConfidence,
           };
           navigate('/simulate/result', { replace: true });
         } else if (out.error === 'unit_unsupported') {

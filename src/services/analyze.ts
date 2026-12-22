@@ -1,4 +1,5 @@
 import { today } from '../lib/clock';
+import { eunNeun } from '../lib/josa';
 import { getDemo, getInventory, getLogs, getProfile, isRealMode } from '../lib/storage';
 import { getIngredient, findExactIngredient } from '../data/ingredients';
 import { mealsNowCalculator } from '../domain/recipes';
@@ -55,17 +56,16 @@ function context() {
 export function parseResponse(raw: unknown): SimulationResult | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as SimulationResult;
-  if (!['buy', 'reduce', 'skip'].includes(r.verdict) || !Array.isArray(r.reasons) || typeof r.calc !== 'object') return null;
-  if (r.reasons.length < 1 || r.reasons.length > 3) return null;
+  if (typeof r.calc !== 'object' || r.calc === null) return null;
+  if (!Number.isFinite(r.calc.meals_total) || !Number.isFinite(r.calc.expiry_days)) return null;
   return r;
 }
 
 /** E-02 두 번 실패: 계산값 + 템플릿 문장만, confidence low */
 export function templateOnly(r: SimulationResult): SimulationResult {
-  const unitText = r.quantityLabel;
   return {
     ...r,
-    reasons: [`${r.ingredientName} ${unitText}은 약 ${r.calc.meals_total}끼 분량이에요`],
+    summary: `${eunNeun(`${r.ingredientName} ${r.quantityLabel}`)} 약 ${r.calc.meals_total}끼 분량이에요`,
     confidence: 'low',
   };
 }

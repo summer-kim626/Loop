@@ -23,10 +23,8 @@
       --text-sub: #4B5563;
       --on-dark: #FFFFFF;
       --on-dark-sub: #D5E4D9;
-      /* 시뮬레이터 판정 톤 — 글자/배경 모두 AA 4.5:1 이상 */
-      --tone-buy-bg: #DDF3E6;  --tone-buy-fg: #0F5B3B;
-      --tone-reduce-bg: #FDEBCB; --tone-reduce-fg: #7A4300;
-      --tone-skip-bg: #FBE0E0; --tone-skip-fg: #A12020;
+      /* 시뮬레이터 선택 상태 배경 */
+      --sim-selected-bg: #DDF3E6;
       --radius-lg: 28px;
       --radius-md: 20px;
       --maxw: 1040px;
@@ -207,7 +205,7 @@
     .sim-chip b { font-size: 17px; font-weight: 800; }
     .sim-chip span { font-size: 13px; color: var(--text-sub); }
     .sim-chip:hover { border-color: var(--cta); }
-    .sim-chip[aria-pressed="true"] { border-color: var(--cta); background: var(--tone-buy-bg); }
+    .sim-chip[aria-pressed="true"] { border-color: var(--cta); background: var(--sim-selected-bg); }
     .sim-chip[aria-pressed="true"] b::before { content: "✓ "; color: var(--cta); }
     .sim button:focus-visible, .sim a:focus-visible { outline: 3px solid var(--cta); outline-offset: 3px; }
     .sim-qty { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
@@ -222,21 +220,13 @@
     .sim-basis { margin: 0; font-size: 14px; color: var(--text-sub); }
 
     .sim-result { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 22px 22px 24px; }
-    .sim-badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 14px; border-radius: 999px; font-size: 14px; font-weight: 800;
-    }
-    .sim-badge.tone-buy { background: var(--tone-buy-bg); color: var(--tone-buy-fg); }
-    .sim-badge.tone-reduce { background: var(--tone-reduce-bg); color: var(--tone-reduce-fg); }
-    .sim-badge.tone-skip { background: var(--tone-skip-bg); color: var(--tone-skip-fg); }
-    .sim-verdict { margin: 12px 0 8px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
     .sim-meals { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
     .sim-meals b { font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--green-700); }
     .sim-meals span { font-size: 16px; color: var(--text-sub); }
-    .sim-reasons { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 6px; }
-    .sim-reasons li { position: relative; padding-left: 16px; font-size: 15px; line-height: 1.5; }
-    .sim-reasons li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--cta); }
-    .sim-recipes { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--cream); }
+    .sim-expiry { margin: 0 0 6px; font-size: 20px; line-height: 1.35; font-weight: 800; }
+    .sim-sub { margin: 0 0 6px; font-size: 15px; line-height: 1.5; }
+    .sim-stock { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+    .sim-recipes { margin: 14px 0; padding: 12px 14px; border-radius: 12px; background: var(--cream); }
     .sim-recipes-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
     .sim-recipes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
     .sim-recipes li { padding: 4px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
@@ -314,8 +304,8 @@
         <h1>사기 전에,<br /><em>몇 끼가 되는지 먼저</em></h1>
         <p class="lead">
           살 재료와 양을 넣으면 내 냉장고 재고, 한 끼 소비량,<br />
-          소비기한으로 계산해요. 그대로 살지, 남지 않게 줄여서 살지,<br />
-          사지 않아도 될지 이유와 함께 알려 드려요.
+          소비기한으로 계산해요. 몇 끼 분량인지, 언제까지 먹어야 하는지,<br />
+          집에 이미 몇 끼가 있는지 알려 드려요.
         </p>
         <div class="hero-cta">
           <a class="cta" href="/">Loop로 계산해 보기 <span class="arrow" aria-hidden="true">→</span></a>
@@ -395,7 +385,7 @@
               <div>
                 <span class="badge">3단계</span>
                 <h3>결과 확인</h3>
-                <p>소비기한 안에 몇 끼가 되는지와<br />추천 결과를 확인해요.</p>
+                <p>몇 끼 분량인지와 소비기한,<br />추천 레시피를 확인해요.</p>
               </div>
             </li>
           </ol>

@@ -17,6 +17,12 @@ export interface SalesUnit {
   price?: number;
 }
 
+/** 소비기한 근거: docs/sources.md의 자료 ID와 그 자료의 항목 */
+export interface ShelfLifeSource {
+  sourceId: 'W-01' | 'W-02';
+  item: string;
+}
+
 /** 재료 사전 항목 (정적) */
 export interface Ingredient {
   id: string;
@@ -29,10 +35,10 @@ export interface Ingredient {
   unitToBase: Partial<Record<InputUnit, number>>;
   /** 1인 가구 평균 한 끼 사용량 (기본 단위) */
   avgPortionBase: number;
-  /** 1인 가구 평균 사용 비율 (집밥 한 끼 중 이 재료를 쓰는 비율, 0~1) */
-  avgUseRate: number;
   /** 보관 방법별 소비기한 가이드 [최소, 최대] 일 */
   shelfLifeDays: Partial<Record<Storage, [number, number]>>;
+  /** 보관 방법별 소비기한 근거 (REQ-128). 'unverified' = 공개 자료에서 찾지 못함 [확인 필요] */
+  shelfLifeSource: Partial<Record<Storage, ShelfLifeSource | 'unverified'>>;
   salesUnits: SalesUnit[];
 }
 
@@ -56,6 +62,7 @@ export interface InventoryLot {
 }
 
 export interface Profile {
+  /** 계산에 쓰지 않는다. 이전 저장 데이터 · 백업과 호환하려고 남긴다 (remove-purchase-verdict) */
   weeklyHomeMeals: number;
   allergies: string[];
   dislikes: string[];

@@ -1,5 +1,5 @@
 import { getIngredient } from '../data/ingredients';
-import type { ConsumptionLog, InventoryLot, Profile, Storage } from '../data/types';
+import type { ConsumptionLog, Ingredient, InventoryLot, Profile, Storage } from '../data/types';
 import { addDays, diffDays } from '../lib/clock';
 import { baseUnitLabel, formatBase } from '../lib/format';
 import { expiryBadge, type ExpiryBadge } from './expiry';
@@ -54,6 +54,11 @@ export function lotMeals(lot: InventoryLot, profile: Profile, logs: ConsumptionL
   if (!ing) return 1;
   const portion = resolvePortion(ing, profile, logs, today).portionBase;
   return Math.max(1, Math.floor(lot.quantityBase / portion + 1e-6));
+}
+
+/** 재고에 담을 때 · 결과에 보여 줄 때의 보관 가정: 기본 보관 방법, 기본이 냉동이면 냉장 (REQ-129) */
+export function stockStorage(ingredient: Ingredient): Storage {
+  return ingredient.defaultStorage === 'freezer' ? 'fridge' : ingredient.defaultStorage;
 }
 
 /** 보관 방법의 평균 기한(가이드 짧은 값)으로 계산한 소비기한. 가이드가 없으면 null (P-04) */

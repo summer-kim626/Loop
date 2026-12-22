@@ -91,7 +91,7 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
   const backupFile = (v: unknown, name = 'loop-backup.json') => new File([JSON.stringify(v)], name, { type: 'application/json' });
 
   it('빈 냉장고로 시작 → 빈 냉장고 · 이번 주 0회 · 설정 버튼 · 유지', async () => {
-    recordDecision('r1', 'egg', 'skip', 'skip');
+    recordDecision('r1', 'egg', 'skip');
     const { user } = renderApp('/fridge');
     await openPanel(user);
     await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
@@ -135,7 +135,7 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
 
   it('내려받기: 파일 이름 · 내용 · 마지막 백업 오늘', async () => {
     setInventory([lot('egg', 10, 3), lot('milk', 1000, 2)]);
-    recordDecision('r1', 'egg', 'skip', 'skip');
+    recordDecision('r1', 'egg', 'skip');
     const blobs: Blob[] = [];
     URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:test'; });
     URL.revokeObjectURL = vi.fn();
@@ -320,63 +320,69 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByLabelText('재료')).toHaveValue('닭다리살');
     expect(screen.getByLabelText(/가격/)).toHaveValue('15900');
   });
-  it('② 결과: 판정 · 추정 고지 · 평균 기준 · 소포장 추천 · 레시피 · 결정 기록', async () => {
+  it('② 결과: 끼니 · 소비기한 · 냉동 안내 · 가격 비교 · 레시피 · 결정 기록, 판정 없음', async () => {
     fillScenario('chicken');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    expect(screen.getByText('줄여서 사기')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /12끼.*만들 수 있어요/ })).toBeInTheDocument();
+    expect(screen.getByText('냉장 1일 안에 드세요')).toBeInTheDocument();
+    expect(screen.getByText('나눠서 냉동하면 90일까지 보관할 수 있어요')).toBeInTheDocument();
+    expect(screen.queryByText(/그대로 사|줄여서|사지 않|기한에 남는 양|추천$|집밥|집에 이미/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /많아요|양 줄여서/ })).toBeNull();
     expect(screen.getByText('끼니 수와 소비기한은 추정값이에요')).toBeInTheDocument();
     expect(screen.getByText('1인 가구 평균 기준')).toBeInTheDocument();
-    expect(screen.getAllByText('1,988원', { selector: 'b' }).length).toBeGreaterThan(0);
-    expect(screen.getByText('1,833원', { selector: 'b' }).parentElement).toHaveTextContent('추천');
+    expect(screen.getAllByText('1,325원', { selector: 'b' }).at(-1)!.parentElement).toHaveTextContent('한 끼가 더 싸요');
+    expect(screen.getByText('1,833원', { selector: 'b' }).parentElement).not.toHaveTextContent('더 싸요');
     expect(screen.getByText('바로 만들 수 있어요')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /장바구니|구매하기/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /그대로 살게요|줄여서 살게요/ })).toBeNull();
     const skip = screen.getByRole('button', { name: '이번엔 안 살게요' });
     await user.click(skip);
-    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'skip', systemVerdict: 'reduce' }]);
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ choice: 'skip' }]);
     expect(skip).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('안 사기로 기록했어요. 다시 누르면 지워져요')).toBeInTheDocument();
     await user.click(skip);
     expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toHaveLength(0);
     expect(skip).toHaveAttribute('aria-pressed', 'false');
   });
-  it('② 양 줄여서 보기 → 담기 확인 = 줄여서 사기로 기록 (REQ-042 · D11)', async () => {
-    fillScenario('chicken');
+  it('③ 결과: 15끼 · 집에 이미 9끼, 적게 담아도 샀어요로 기록 (REQ-042 · REQ-136)', async () => {
+    fillScenario('egg');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    await user.click(screen.getByRole('button', { name: '양 줄여서 보기' }));
+    expect(screen.getByRole('heading', { level: 1, name: /15끼/ })).toBeInTheDocument();
+    expect(screen.getByText('집에 이미 9끼 있어요')).toBeInTheDocument();
+    expect(screen.queryByText(/나눠서 냉동/)).toBeNull();
     await user.click(screen.getByRole('button', { name: '샀어요, 냉장고에 담기' }));
+    await user.clear(screen.getByLabelText('양 (개)'));
+    await user.type(screen.getByLabelText('양 (개)'), '10');
     await user.click(screen.getByRole('button', { name: '확인' }));
-    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ ingredientId: 'chicken_thigh', choice: 'reduce' }]);
+    expect(JSON.parse(localStorage.getItem(KEYS.decisions)!)).toMatchObject([{ ingredientId: 'egg', choice: 'buy' }]);
   });
-  it('근거 수정: 주 7회 → 그대로 사기, 0회는 저장 불가', async () => {
-    fillScenario('chicken');
-    localStorage.setItem(KEYS.profile, JSON.stringify({ weeklyHomeMeals: 4, allergies: [], dislikes: [], portionOverrides: {} }));
+  it('근거 수정: 1끼 200g → 5끼, 0은 저장 불가 (REQ-043)', async () => {
+    fillScenario('onion');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
     await user.click(screen.getByRole('button', { name: '수정' }));
-    const weekly = screen.getByLabelText('주간 집밥 횟수 (회)');
-    await user.clear(weekly);
-    await user.type(weekly, '0');
-    expect(screen.getByText('1 ~ 21회로 넣어 주세요')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/집밥/)).toBeNull();
+    const portion = screen.getByLabelText('1끼 사용량 (g)');
+    await user.clear(portion);
+    await user.type(portion, '0');
+    expect(screen.getByText('1 이상으로 넣어 주세요')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장하고 다시 계산' })).toBeDisabled();
-    await user.clear(weekly);
-    await user.type(weekly, '7');
+    await user.clear(portion);
+    await user.type(portion, '200');
     await user.click(screen.getByRole('button', { name: '저장하고 다시 계산' }));
-    expect(screen.getByText('그대로 사기')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /5끼/ })).toBeInTheDocument();
   });
-  it('양 줄여서 보기 → 1kg 기준', async () => {
-    fillScenario('chicken');
+  it('한 끼보다 적은 양: 양파 50g → 0끼 안내 (REQ-041)', async () => {
+    saveDraft({ ...EMPTY_DRAFT, name: '양파', ingredientId: 'onion', quantity: '50', unit: 'g' });
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    await user.click(screen.getByRole('button', { name: '양 줄여서 보기' }));
-    expect(screen.getByText('권장량 1kg 기준으로 다시 계산했어요')).toBeInTheDocument();
-    expect(screen.getAllByText(/닭다리살 1000g/).length).toBeGreaterThan(0);
+    expect(screen.getByText('한 끼 분량보다 적은 양이에요')).toBeInTheDocument();
   });
   it('질문 칩 → 분석 중 → 결과 위 질문과 답', async () => {
     fillScenario('onion');
@@ -443,7 +449,7 @@ describe('오류 Fallback (REQ-050 ~ REQ-053)', () => {
     expect(screen.getByText('재료 이름을 다시 확인해 주세요')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '양파' }));
     await flush();
-    expect(screen.getByText('그대로 사기')).toBeInTheDocument();
+    expect(screen.getByText('10끼', { selector: '.meals-hero b' })).toBeInTheDocument();
   });
   it('서버 오류 → 평균 약 10끼, 3회 연속이면 알림 제안', async () => {
     setDemo({ failureEnabled: true, failureType: 'server' });
@@ -497,12 +503,12 @@ describe('보강 (REQ-030, REQ-032, REQ-041, REQ-044)', () => {
     renderApp('/simulate');
     expect(screen.getByLabelText('재료')).toHaveValue('양파');
   });
-  it.each([['onion', '그대로 사기'], ['egg', '이번엔 사지 않기']] as const)('시나리오 %s 결과 → %s, 가격 없으면 소포장 비교 숨김', async (id, label) => {
+  it.each([['onion', '10끼'], ['egg', '15끼']] as const)('시나리오 %s 결과 → %s, 가격 없으면 소포장 비교 숨김', async (id, label) => {
     fillScenario(id);
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
-    expect(screen.getByText(label, { selector: '.badge' })).toBeInTheDocument();
+    expect(screen.getByText(label, { selector: '.meals-hero b' })).toBeInTheDocument();
     expect(screen.getByText('끼니 수와 소비기한은 추정값이에요')).toBeInTheDocument();
     expect(screen.queryByText('한 끼당 가격 비교')).toBeNull();
   });
@@ -579,7 +585,7 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(meter.querySelectorAll('span')).toHaveLength(total);
     expect(meter.querySelectorAll('span.on')).toHaveLength(now);
     const answer = screen.getByRole('heading', { level: 1 }).closest('section')!;
-    expect(answer).toHaveClass('answer-reduce');
+    expect(answer).toHaveClass('answer');
     expect(answer).not.toContainElement(screen.getByRole('region', { name: '내 결정' }));
     expect(screen.queryByText('지금 재료로 바로')).toBeNull();
     expect(screen.getByText('한 끼당 가격 비교').closest('section')).toContainElement(screen.getByRole('heading', { name: '이렇게 계산했어요' }));

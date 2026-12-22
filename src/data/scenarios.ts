@@ -16,7 +16,6 @@ export interface Scenario {
   id: ScenarioId;
   label: string;
   description: string;
-  expectedVerdict: 'buy' | 'reduce' | 'skip';
   draft: ScenarioDraft;
   weeklyHomeMeals: number;
 }
@@ -24,18 +23,18 @@ export interface Scenario {
 /** N-05 §3 정상 시나리오 1 ~ 3 */
 export const SCENARIOS: Scenario[] = [
   {
-    id: 'onion', label: '① 양파 1kg', description: '재고에 양파가 없고 기한 안에 다 쓸 수 있어요',
-    expectedVerdict: 'buy', weeklyHomeMeals: 5,
+    id: 'onion', label: '① 양파 1kg', description: '냉장고에 양파가 없어요',
+    weeklyHomeMeals: 5,
     draft: { name: '양파', ingredientId: 'onion', quantity: '1', unit: 'kg', price: '', compareSmallPack: false },
   },
   {
-    id: 'chicken', label: '② 닭다리살 2kg', description: '가격 · 소포장 비교 · 주 4회 집밥',
-    expectedVerdict: 'reduce', weeklyHomeMeals: 4,
+    id: 'chicken', label: '② 닭다리살 2kg', description: '가격 · 소포장 비교',
+    weeklyHomeMeals: 4,
     draft: { name: '닭다리살', ingredientId: 'chicken_thigh', quantity: '2', unit: 'kg', price: '15900', compareSmallPack: true },
   },
   {
     id: 'egg', label: '③ 계란 30구', description: '냉장고에 계란 18개가 이미 있어요',
-    expectedVerdict: 'skip', weeklyHomeMeals: 7,
+    weeklyHomeMeals: 7,
     draft: { name: '계란', ingredientId: 'egg', quantity: '30', unit: '개', price: '8980', compareSmallPack: false },
   },
 ];

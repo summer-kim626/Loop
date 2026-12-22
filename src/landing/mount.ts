@@ -1,19 +1,10 @@
 import { today } from '../lib/clock';
 import { euroRo } from '../lib/josa';
-import { VERDICT_LABEL, type Verdict } from '../domain/verdict';
+import { STORAGE_LABEL } from '../data/types';
 import { SCENARIOS, type ScenarioId } from '../data/scenarios';
 import {
   QUANTITY_RULES, SCENARIO_HINT, clampQuantity, getScenarioById, runSimulation, stepQuantity, type LandingOutcome,
 } from './simulate';
-
-const SYMBOL: Record<Verdict, string> = { buy: '✓', reduce: '!', skip: '✕' };
-
-function titleOf(o: Extract<LandingOutcome, { ok: true }>): string {
-  const { verdict, recommended } = o.result;
-  if (verdict === 'buy') return '그대로 사도 좋아요';
-  if (verdict === 'reduce') return recommended ? `${recommended.label}만 사는 게 좋아요` : '양을 줄이는 게 좋아요';
-  return '이번엔 사지 않아도 돼요';
-}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -66,20 +57,17 @@ export function mountSimulator(root: HTMLElement | null = document.getElementByI
       return;
     }
     const r = o.result;
-    const badge = el('span', `sim-badge tone-${r.verdict}`);
-    badge.append(el('span', 'sim-badge-mark', SYMBOL[r.verdict]), document.createTextNode(VERDICT_LABEL[r.verdict]));
-    badge.querySelector('.sim-badge-mark')?.setAttribute('aria-hidden', 'true');
-
     const meals = el('div', 'sim-meals');
     meals.append(
       el('b', undefined, `${r.calc.meals_total}끼`),
       el('span', undefined, `${euroRo(`${r.ingredientName} ${r.quantityLabel}`)} 만들 수 있어요`),
     );
 
-    const reasons = el('ul', 'sim-reasons');
-    for (const text of r.reasons) reasons.append(el('li', undefined, text));
-
-    result!.append(badge, el('h4', 'sim-verdict', titleOf(o)), meals, reasons);
+    result!.append(meals);
+    if (r.calc.meals_total === 0) result!.append(el('p', 'sim-sub', '한 끼 분량보다 적은 양이에요'));
+    result!.append(el('p', 'sim-expiry', `${STORAGE_LABEL[r.storage]} ${r.calc.expiry_days}일 안에 드세요`));
+    if (r.freezeDays !== null) result!.append(el('p', 'sim-sub', `나눠서 냉동하면 ${r.freezeDays}일까지 보관할 수 있어요`));
+    if (r.calc.meals_in_stock > 0) result!.append(el('p', 'sim-stock', `집에 이미 ${r.calc.meals_in_stock}끼 있어요`));
 
     if (o.recipes.length > 0) {
       const box = el('div', 'sim-recipes');
@@ -111,7 +99,7 @@ export function mountSimulator(root: HTMLElement | null = document.getElementByI
     const name = getScenarioById(id).draft.name;
     fridge!.textContent = o.ok && o.stockLabel ? `내 냉장고(시연): ${name} ${o.stockLabel}` : `내 냉장고(시연): ${name} 재고가 없어요`;
     basis!.textContent = o.ok
-      ? `주 ${o.scenario.weeklyHomeMeals}회 집밥 · ${o.result.basis.averageBased ? '1인 가구 평균 사용량 기준' : '내 소비 기록 기준'}`
+      ? (o.result.basis.averageBased ? '1인 가구 평균 사용량 기준' : '내 소비 기록 기준')
       : '';
     renderResult(o);
   }

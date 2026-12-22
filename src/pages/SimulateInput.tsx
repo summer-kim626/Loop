@@ -6,6 +6,7 @@ import { ScenarioPicker } from '../components/ScenarioPicker';
 import { INGREDIENTS, findExactIngredient, getIngredient, normalizeName } from '../data/ingredients';
 import { INPUT_UNITS, STORAGE_LABEL, type InputUnit, type SalesUnit } from '../data/types';
 import { QUESTIONS } from '../domain/answers';
+import { stockStorage } from '../domain/inventory';
 import { expiryBadge } from '../domain/expiry';
 import { freshStock } from '../domain/simulate';
 import { toBase } from '../domain/units';
@@ -193,7 +194,7 @@ export function SimulateInput() {
               }}
             />
             {ingredient && (
-              <span className="input-suffix">{ingredient.category} · {STORAGE_LABEL[ingredient.defaultStorage]} 보관</span>
+              <span className="input-suffix">{ingredient.category} · {STORAGE_LABEL[stockStorage(ingredient)]} 보관</span>
             )}
             </div>
             {listOpen && suggestions.length > 0 && (
@@ -270,7 +271,7 @@ export function SimulateInput() {
         <section className="stack" aria-labelledby="q-label">
           <h2 id="q-label" className="section-title">이게 궁금하다면</h2>
           <div className="chips">
-            {[QUESTIONS.amount, QUESTIONS.freeze, ...(draft.price !== '' ? [QUESTIONS.smallPack] : [])].map((q) => (
+            {[QUESTIONS.freeze, ...(draft.price !== '' ? [QUESTIONS.smallPack] : [])].map((q) => (
               <button key={q} type="button" className="chip chip-question" aria-disabled={!complete} onClick={() => start(q)}>{q}</button>
             ))}
           </div>

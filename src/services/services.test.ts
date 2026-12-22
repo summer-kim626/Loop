@@ -2,12 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyze, TIMEOUT_MS } from './analyze';
 import { getFailStreak } from './failStreak';
 import { suggestCandidates } from './candidates';
-import { recordDecision, getDecisions, removeDecision } from './decisions';
+import { countThisWeek, recordDecision, getDecisions, removeDecision } from './decisions';
 import { validateDraft } from './validation';
 import { EMPTY_DRAFT } from './draft';
-import { setDemo, setProfile } from '../lib/storage';
+import { KEYS, setDemo } from '../lib/storage';
 import { setNow } from '../lib/clock';
-import { seedProfile } from '../data/scenarios';
 import { inputFor, TODAY } from '../test/fixtures';
 
 const NOON_KST = Date.parse(`${TODAY}T03:00:00Z`);
@@ -25,7 +24,7 @@ describe('analyze (REQ-040, REQ-050 ~ REQ-053)', () => {
     const steps: number[] = [];
     const out = await run(analyze(inputFor('onion'), { onStep: (n) => steps.push(n) }));
     expect(steps).toEqual([1, 2, 3, 4]);
-    expect(out.ok && out.result.verdict).toBe('buy');
+    expect(out.ok && out.result.calc.meals_total).toBe(10);
   });
   it('취소하면 결과 없이 AbortError', async () => {
     const ctrl = new AbortController();
@@ -58,7 +57,7 @@ describe('analyze (REQ-040, REQ-050 ~ REQ-053)', () => {
     setDemo({ failureEnabled: true, failureType: 'parse' });
     const out = await run(analyze(inputFor('onion')));
     expect(out.ok && out.lowConfidence).toBe(true);
-    expect(out.ok && out.result.reasons).toEqual(['양파 1kg은 약 10끼 분량이에요']);
+    expect(out.ok && out.result.summary).toBe('양파 1kg은 약 10끼 분량이에요');
     expect(out.ok && out.result.confidence).toBe('low');
   });
   it('응답 해석 첫 실패만 → 재시도 성공 → 정상 결과', async () => {
@@ -85,11 +84,6 @@ describe('analyze (REQ-040, REQ-050 ~ REQ-053)', () => {
     const out = await run(analyze({ ...inputFor('onion'), question: '냉동하면 얼마나 가요?' }));
     expect(out.ok && out.answer).toBe('냉동하면 약 60일까지 보관할 수 있어요');
   });
-  it('주간 집밥 7회면 ② 결과가 buy', async () => {
-    setProfile(seedProfile(7));
-    const out = await run(analyze(inputFor('chicken')));
-    expect(out.ok && out.result.verdict).toBe('buy');
-  });
 });
 
 describe('candidates · decisions · validation', () => {
@@ -97,12 +91,22 @@ describe('candidates · decisions · validation', () => {
     expect(suggestCandidates('용과')).toEqual([]);
   });
   it('같은 결과의 결정은 덮어쓴다 (REQ-042)', () => {
-    recordDecision('res-1', 'egg', 'skip', 'buy');
-    recordDecision('res-1', 'egg', 'skip', 'reduce');
+    recordDecision('res-1', 'egg', 'skip');
+    recordDecision('res-1', 'egg', 'buy');
     expect(getDecisions()).toHaveLength(1);
-    expect(getDecisions()[0].choice).toBe('reduce');
+    expect(getDecisions()[0].choice).toBe('buy');
+    expect(getDecisions()[0]).not.toHaveProperty('systemVerdict');
     removeDecision('res-1');
     expect(getDecisions()).toHaveLength(0);
+  });
+  it('판정이 든 이전 기록도 지우지 않고 읽고 센다 (REQ-042)', () => {
+    const old = (id: string, choice: string) => ({ id, resultId: id, date: TODAY, ingredientId: 'egg', systemVerdict: 'reduce', choice });
+    const list = [old('a', 'reduce'), old('b', 'buy')];
+    localStorage.setItem(KEYS.decisions, JSON.stringify(list));
+    expect(getDecisions()).toEqual(list);
+    expect(countThisWeek(getDecisions(), TODAY)).toBe(2);
+    recordDecision('c', 'onion', 'skip');
+    expect(getDecisions()).toHaveLength(3);
   });
   it('입력 규칙 경계값 (REQ-030)', () => {
     const v = (p: Partial<typeof EMPTY_DRAFT>) => validateDraft({ ...EMPTY_DRAFT, ...p });

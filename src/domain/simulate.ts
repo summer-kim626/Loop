@@ -1,10 +1,9 @@
 import { diffDays } from '../lib/clock';
 import { getIngredient } from '../data/ingredients';
-import type { ConsumptionLog, Ingredient, InputUnit, InventoryLot, Profile } from '../data/types';
+import type { ConsumptionLog, Ingredient, InputUnit, InventoryLot, Profile, Storage } from '../data/types';
 import { resolvePortion, type PortionBasis } from './portion';
-import { buildReasons } from './reasons';
+import { stockStorage } from './inventory';
 import { toBase } from './units';
-import { decideVerdict, recommendQuantity, type Verdict } from './verdict';
 
 export interface SimulationInput {
   ingredientId: string | null;
@@ -22,7 +21,6 @@ export interface SmallPack {
   price: number;
   mealsTotal: number;
   costPerMeal: number;
-  recommended: boolean;
 }
 
 export interface SimulationResult {
@@ -33,17 +31,18 @@ export interface SimulationResult {
   calc: {
     meals_total: number;
     meals_now: number | null;
-    meals_within_expiry: number;
+    /** 기한이 지나지 않은 같은 재료 재고로 먹을 수 있는 끼니 (REQ-136) */
     meals_in_stock: number;
-    meals_eaten: number;
-    leftover: number;
     expiry_days: number;
     cost_per_meal: number | null;
     small_pack: SmallPack | null;
   };
-  verdict: Verdict;
-  recommended: { quantityBase: number; label: string } | null;
-  reasons: string[];
+  /** 소비기한을 계산한 보관 방법 (REQ-129) */
+  storage: Storage;
+  /** 냉장 기한이 짧은 재료의 냉동 보관 일수. 안내할 필요가 없으면 null (REQ-135) */
+  freezeDays: number | null;
+  /** 응답 해석이 두 번 실패했을 때만 보여 주는 템플릿 문장 (REQ-051) */
+  summary?: string;
   confidence: 'low' | 'mid' | 'high';
   basis: PortionBasis & { averageWeightUnit: boolean };
 }
@@ -65,9 +64,17 @@ const EPS = 1e-6;
 const floor = (x: number) => Math.floor(x + EPS);
 
 export function expiryDaysOf(ingredient: Ingredient): number {
-  const range = ingredient.shelfLifeDays[ingredient.defaultStorage]
+  const range = ingredient.shelfLifeDays[stockStorage(ingredient)]
     ?? Object.values(ingredient.shelfLifeDays)[0];
   return range ? range[0] : 7;
+}
+
+/** 냉장 기한이 이 일수 이하면 나눠서 냉동하라고 안내한다 (REQ-135) */
+export const SHORT_FRIDGE_DAYS = 2;
+
+function freezeDaysOf(ingredient: Ingredient): number | null {
+  const { fridge, freezer } = ingredient.shelfLifeDays;
+  return stockStorage(ingredient) === 'fridge' && fridge && freezer && fridge[0] <= SHORT_FRIDGE_DAYS ? freezer[0] : null;
 }
 
 /** 기한이 지나지 않은 같은 재료 재고 합 (P-05) */
@@ -77,7 +84,7 @@ export function freshStock(inventory: InventoryLot[], ingredientId: string, toda
     .reduce((s, l) => s + l.quantityBase, 0);
 }
 
-/** 계산 엔진 (REQ-010 ~ REQ-013, design D3) */
+/** 계산 엔진 (REQ-010 · REQ-012 · REQ-013, remove-purchase-verdict design D1) */
 export function simulate(input: SimulationInput, ctx: SimulationContext): SimulateOutcome {
   const ingredient = getIngredient(input.ingredientId);
   if (!ingredient) return { ok: false, error: 'unknown_ingredient' };
@@ -87,13 +94,10 @@ export function simulate(input: SimulationInput, ctx: SimulationContext): Simula
   const basis = resolvePortion(ingredient, ctx.profile, ctx.logs, ctx.today);
   const p = basis.portionBase;
   const expiryDays = expiryDaysOf(ingredient);
-  const C = floor((basis.weeklyHomeMeals * basis.useRate * expiryDays) / 7);
   const S = floor(freshStock(ctx.inventory, ingredient.id, ctx.today) / p);
   const M = floor(conv.quantityBase / p);
-  const E = Math.min(M, Math.max(C - S, 0));
-  const leftover = Math.max(0, conv.quantityBase - E * p);
   const price = input.price !== undefined && input.price > 0 ? input.price : null;
-  const costPerMeal = price !== null && E > 0 ? Math.round(price / E) : null;
+  const costPerMeal = price !== null && M > 0 ? Math.round(price / M) : null;
 
   let smallPack: SmallPack | null = null;
   if (price !== null && input.compareSmallPack) {
@@ -103,29 +107,16 @@ export function simulate(input: SimulationInput, ctx: SimulationContext): Simula
         const c = toBase(ingredient, u.quantity, u.unit);
         if (!c.ok || c.quantityBase >= conv.quantityBase) return null;
         const m = floor(c.quantityBase / p);
-        const e = Math.min(m, Math.max(C - S, 0));
-        if (e <= 0) return null;
+        if (m <= 0) return null;
         return { label: u.label, quantityBase: c.quantityBase, price: u.price as number, mealsTotal: m,
-          costPerMeal: Math.round((u.price as number) / e), allUsed: e === m };
+          costPerMeal: Math.round((u.price as number) / m) };
       })
-      .filter((x): x is NonNullable<typeof x> => x !== null)
+      .filter((x): x is SmallPack => x !== null)
       .sort((a, b) => a.costPerMeal - b.costPerMeal);
-    const best = options[0];
-    if (best) {
-      const recommended = best.allUsed && (costPerMeal === null || best.costPerMeal < costPerMeal);
-      smallPack = { label: best.label, quantityBase: best.quantityBase, price: best.price, mealsTotal: best.mealsTotal,
-        costPerMeal: best.costPerMeal, recommended };
-    }
+    smallPack = options[0] ?? null;
   }
 
-  const verdict = decideVerdict(C, S, M);
-  const recommended = verdict === 'reduce' ? recommendQuantity(ingredient, C, S, p) : null;
   const mealsNow = ctx.mealsNow ? Math.min(M, ctx.mealsNow(ingredient, conv.quantityBase, M)) : null;
-
-  const reasons = buildReasons({
-    verdict, mealsTotal: M, mealsWithinExpiry: C, mealsInStock: S, expiryDays, eaten: E,
-    averageBased: basis.averageBased, smallPack, recommendedLabel: recommended?.label ?? null,
-  });
 
   return {
     ok: true,
@@ -135,12 +126,11 @@ export function simulate(input: SimulationInput, ctx: SimulationContext): Simula
       quantityBase: conv.quantityBase,
       quantityLabel: conv.label,
       calc: {
-        meals_total: M, meals_now: mealsNow, meals_within_expiry: C, meals_in_stock: S, meals_eaten: E,
-        leftover, expiry_days: expiryDays, cost_per_meal: costPerMeal, small_pack: smallPack,
+        meals_total: M, meals_now: mealsNow, meals_in_stock: S,
+        expiry_days: expiryDays, cost_per_meal: costPerMeal, small_pack: smallPack,
       },
-      verdict,
-      recommended,
-      reasons,
+      storage: stockStorage(ingredient),
+      freezeDays: freezeDaysOf(ingredient),
       confidence: basis.averageBased ? 'mid' : 'high',
       basis: { ...basis, averageWeightUnit: conv.averageWeight },
     },

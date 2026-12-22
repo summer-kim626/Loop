@@ -7,10 +7,9 @@ import { QUANTITY_RULES, clampQuantity, runSimulation, stepQuantity } from './si
 const TODAY = '2026-12-18';
 
 describe('landing simulate (REQ-133 · REQ-134)', () => {
-  it.each(SCENARIOS)('$label: 처음 양의 판정이 앱 시나리오의 기대 판정과 같다', (s) => {
-    const o = runSimulation(s.id, QUANTITY_RULES[s.id].initial, TODAY);
-    expect(o.ok).toBe(true);
-    if (o.ok) expect(o.result.verdict).toBe(s.expectedVerdict);
+  it.each([['onion', 10], ['chicken', 12], ['egg', 15]] as const)('%s: 처음 양은 %i끼', (id, meals) => {
+    const o = runSimulation(id, QUANTITY_RULES[id].initial, TODAY);
+    expect(o.ok && o.result.calc.meals_total).toBe(meals);
   });
 
   it.each(SCENARIOS)('$label: 앱 엔진을 직접 부른 결과와 끼니 계산이 같다', (s) => {
@@ -24,13 +23,13 @@ describe('landing simulate (REQ-133 · REQ-134)', () => {
     expect(o.ok && direct.ok).toBe(true);
     if (o.ok && direct.ok) {
       expect(o.result.calc).toEqual({ ...direct.result.calc, cost_per_meal: null, small_pack: null });
-      expect(o.result.verdict).toBe(direct.result.verdict);
+      expect(o.result.storage).toBe(direct.result.storage);
     }
   });
 
-  it('가격을 넘기지 않아 "한 끼당 가격" 이유가 없다', () => {
+  it('가격을 넘기지 않아 한 끼당 가격이 없다', () => {
     const o = runSimulation('chicken', 2, TODAY);
-    expect(o.ok && o.result.reasons.some((r) => r.includes('한 끼당'))).toBe(false);
+    expect(o.ok && o.result.calc.cost_per_meal).toBeNull();
   });
 
   it('계란은 시연 냉장고의 재고 18개를 보여 주고, 양파는 재고가 없다', () => {
@@ -47,9 +46,9 @@ describe('landing simulate (REQ-133 · REQ-134)', () => {
     }
   });
 
-  it('양을 키우면 판정이 그대로 사기에서 바뀐다 (양파 5kg)', () => {
+  it('양을 키우면 끼니가 늘어난다 (양파 5kg = 50끼)', () => {
     const o = runSimulation('onion', 5, TODAY);
-    expect(o.ok && o.result.verdict).not.toBe('buy');
+    expect(o.ok && o.result.calc.meals_total).toBe(50);
   });
 
   it('범위 밖 양은 범위 안으로 맞춘다', () => {

@@ -12,7 +12,6 @@ import { QUESTIONS } from '../domain/answers';
 import { matchRecipes } from '../domain/recipes';
 import { simulate, type SimulationInput } from '../domain/simulate';
 import { mealsNowCalculator } from '../domain/recipes';
-import { VERDICT_LABEL, type Verdict } from '../domain/verdict';
 import { addDays, today } from '../lib/clock';
 import { baseUnitLabel, formatBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
@@ -20,8 +19,6 @@ import { getDecisions, recordDecision, removeDecision } from '../services/decisi
 import { clearDraft } from '../services/draft';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, setInventory, setProfile, useStored } from '../lib/storage';
-
-const TONE: Record<Verdict, string> = { buy: 'success', reduce: 'warning', skip: 'danger' };
 
 function recalc(input: SimulationInput) {
   const inventory = getInventory();
@@ -59,24 +56,15 @@ export function Result() {
   };
   const replace = (next: ShownResult) => { session.shown = next; setShown(next); };
 
-  const applyBasis = (portion: number, weekly: number) => {
+  const applyBasis = (portion: number) => {
     const prev = getProfile();
-    setProfile({ ...prev, weeklyHomeMeals: weekly, portionOverrides: { ...prev.portionOverrides, [r.ingredientId]: portion } });
-    const out = recalc(shown.reducedView && r.recommended ? { ...input, quantity: r.quantityBase, unit: unitInput(ing.baseUnit) } : input);
+    setProfile({ ...prev, portionOverrides: { ...prev.portionOverrides, [r.ingredientId]: portion } });
+    const out = recalc(input);
     if (out.ok) {
       replace({ ...shown, resultId: newId('res'), result: out.result, answer: undefined, question: undefined, lowConfidence: false });
-      setNotice(out.result.verdict !== r.verdict ? `판정이 ${euroRo(`'${VERDICT_LABEL[out.result.verdict]}'`)} 바뀌었어요` : '새 기준으로 다시 계산했어요');
+      setNotice('새 기준으로 다시 계산했어요');
     }
     setEditOpen(false);
-  };
-
-  const showReduced = () => {
-    if (!r.recommended) return;
-    const out = recalc({ ...input, quantity: r.recommended.quantityBase, unit: unitInput(ing.baseUnit), price: undefined, compareSmallPack: false });
-    if (out.ok) {
-      replace({ ...shown, resultId: newId('res'), result: out.result, reducedView: true, originalQuantityBase: shown.originalQuantityBase ?? r.quantityBase, answer: undefined, question: undefined, lowConfidence: false });
-      setNotice(`권장량 ${r.recommended.label} 기준으로 다시 계산했어요`);
-    }
   };
 
   const ask = (q: string) => {
@@ -90,7 +78,7 @@ export function Result() {
       <main className="page with-cta result">
         <div className="result-main">
         {shown.lowConfidence && (
-          <div className="notice notice-warning" role="status"><InfoIcon /> 간단한 결과만 보여 드려요. 판정과 숫자는 계산값이에요.</div>
+          <div className="notice notice-warning" role="status"><InfoIcon /> 간단한 결과만 보여 드려요. 숫자는 계산값이에요.</div>
         )}
         {notice && <div className="notice" role="status">{notice}</div>}
         {shown.question && shown.answer && (
@@ -100,23 +88,18 @@ export function Result() {
           </section>
         )}
 
-        {/* ② 답 — 판정 패널 (design D10) */}
-        <section className={`answer answer-${r.verdict}`} aria-labelledby="verdict-title">
-          <div className="row between">
-            <span className={`badge badge-${TONE[r.verdict]}`}>{VERDICT_LABEL[r.verdict]}</span>
-            <span className="answer-item">{r.ingredientName} {r.quantityLabel}</span>
-          </div>
-          <h1 id="verdict-title" className="verdict-title">
-            {r.verdict === 'buy' && '그대로 사도 좋아요'}
-            {r.verdict === 'reduce' && (r.recommended ? `${r.recommended.label}만 사는 게 좋아요` : '양을 줄이는 게 좋아요')}
-            {r.verdict === 'skip' && '이번엔 사지 않아도 돼요'}
-          </h1>
-          <div className="meals-hero">
+        {/* ② 답 — 몇 끼 분량 · 소비기한 · 집에 있는 끼니 (REQ-041 · REQ-135 · REQ-136) */}
+        <section className="answer" aria-labelledby="answer-title">
+          <h1 id="answer-title" className="meals-hero">
             <b>{c.meals_total}끼</b>
             <span>{euroRo(`${r.ingredientName} ${r.quantityLabel}`)} 만들 수 있어요</span>
-          </div>
+          </h1>
+          {r.summary && <p className="answer-sub">{r.summary}</p>}
+          {c.meals_total === 0 && <p className="answer-sub">한 끼 분량보다 적은 양이에요</p>}
+          <p className="answer-expiry">{STORAGE_LABEL[r.storage]} {c.expiry_days}일 안에 드세요</p>
+          {r.freezeDays !== null && <p className="answer-sub">나눠서 냉동하면 {r.freezeDays}일까지 보관할 수 있어요</p>}
+          {c.meals_in_stock > 0 && <p className="answer-stock"><InfoIcon /> 집에 이미 {c.meals_in_stock}끼 있어요</p>}
           {c.meals_now !== null && c.meals_total > 0 && <MealBlocks now={c.meals_now} total={c.meals_total} />}
-          <ul className="reasons">{r.reasons.map((s) => <li key={s}>{s}</li>)}</ul>
           <p className="estimate"><InfoIcon /> 끼니 수와 소비기한은 추정값이에요</p>
         </section>
 
@@ -125,7 +108,7 @@ export function Result() {
           <button type="button" className="skip-btn" aria-pressed={choice === 'skip'}
             onClick={() => {
               if (choice === 'skip') { removeDecision(shown.resultId); toast('기록을 지웠어요'); }
-              else { recordDecision(shown.resultId, r.ingredientId, r.verdict, 'skip'); toast('안 사기로 기록했어요'); }
+              else { recordDecision(shown.resultId, r.ingredientId, 'skip'); toast('안 사기로 기록했어요'); }
             }}>
             {choice === 'skip' && <CheckIcon width={18} height={18} aria-hidden />}
             이번엔 안 살게요
@@ -145,29 +128,28 @@ export function Result() {
           </div>
           <dl className="facts">
             <div><dt>총 끼니 수</dt><dd>{c.meals_total}끼</dd></div>
-            <div><dt>소비기한 ({STORAGE_LABEL[ing.defaultStorage]})</dt><dd>{c.expiry_days}일</dd></div>
-            <div><dt>기한에 남는 양</dt><dd>{formatBase(c.leftover, ing.baseUnit)}</dd></div>
-            {c.cost_per_meal !== null && <div><dt>실제 한 끼당 가격</dt><dd><b>{won(c.cost_per_meal)}</b></dd></div>}
+            <div><dt>소비기한 ({STORAGE_LABEL[r.storage]})</dt><dd>{c.expiry_days}일</dd></div>
+            {c.cost_per_meal !== null && <div><dt>한 끼당 가격</dt><dd><b>{won(c.cost_per_meal)}</b></dd></div>}
           </dl>
           {r.basis.averageWeightUnit && <p className="field-hint" style={{ marginTop: 8 }}>{r.quantityLabel}은 평균 무게 기준이에요</p>}
           <div className="basis-row">
-            <span>주 {r.basis.weeklyHomeMeals}회 집밥 · 1끼 {formatBase(r.basis.portionBase, ing.baseUnit)} 기준</span>
+            <span>1끼 {formatBase(r.basis.portionBase, ing.baseUnit)} 기준</span>
             <button type="button" className="link-btn" onClick={() => setEditOpen(true)}>수정</button>
           </div>
           {c.small_pack && c.cost_per_meal !== null && (
             <div className="sub-block" aria-labelledby="sp-title">
               <h3 id="sp-title" className="sub-title">한 끼당 가격 비교</h3>
               <div className="compare">
-                <div className={`compare-item${!c.small_pack.recommended ? ' best' : ''}`}>
-                  <span className="small muted">{r.quantityLabel}</span>
-                  <b style={{ display: 'block' }}>{won(c.cost_per_meal)}</b>
-                  {!c.small_pack.recommended && <span className="badge badge-success">추천</span>}
-                </div>
-                <div className={`compare-item${c.small_pack.recommended ? ' best' : ''}`}>
-                  <span className="small muted">{c.small_pack.label} 소포장</span>
-                  <b style={{ display: 'block' }}>{won(c.small_pack.costPerMeal)}</b>
-                  {c.small_pack.recommended && <span className="badge badge-success">추천</span>}
-                </div>
+                {[
+                  { label: r.quantityLabel, cost: c.cost_per_meal, other: c.small_pack.costPerMeal },
+                  { label: `${c.small_pack.label} 소포장`, cost: c.small_pack.costPerMeal, other: c.cost_per_meal },
+                ].map((x) => (
+                  <div key={x.label} className={`compare-item${x.cost < x.other ? ' best' : ''}`}>
+                    <span className="small muted">{x.label}</span>
+                    <b style={{ display: 'block' }}>{won(x.cost)}</b>
+                    {x.cost < x.other && <span className="badge badge-success">한 끼가 더 싸요</span>}
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -217,7 +199,7 @@ export function Result() {
         <section className="stack" aria-labelledby="more-q">
           <h2 id="more-q" className="section-title">더 궁금한 점</h2>
           <div className="chips">
-            {[QUESTIONS.amount, QUESTIONS.freeze, ...(input.price ? [QUESTIONS.smallPack] : [])].map((q) => (
+            {[QUESTIONS.freeze, ...(input.price ? [QUESTIONS.smallPack] : [])].map((q) => (
               <button key={q} type="button" className="chip chip-question" onClick={() => ask(q)}>{q}</button>
             ))}
           </div>
@@ -227,26 +209,22 @@ export function Result() {
 
       {/* ⑦ 하단 CTA — 구매 · 장바구니 버튼 없음 (REQ-046) */}
       <div className="cta-bar" style={{ flexDirection: 'row' }}>
-        {r.verdict === 'reduce' && r.recommended && (
-          <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={showReduced}>양 줄여서 보기</button>
-        )}
-        <button type="button" className="btn btn-primary" style={{ flex: 1.4 }} onClick={() => setStoreOpen(true)}>샀어요, 냉장고에 담기</button>
+        <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => setStoreOpen(true)}>샀어요, 냉장고에 담기</button>
       </div>
 
       {editOpen && (
-        <BasisSheet unit={unit} portion={Math.round(r.basis.portionBase)} weekly={r.basis.weeklyHomeMeals}
+        <BasisSheet unit={unit} portion={Math.round(r.basis.portionBase)}
           onClose={() => setEditOpen(false)} onSave={applyBasis} />
       )}
       {storeOpen && (
-        <StoreSheet unit={unit} quantity={r.quantityBase} storage={ing.defaultStorage} expiryDays={c.expiry_days}
+        <StoreSheet unit={unit} quantity={r.quantityBase} storage={r.storage} expiryDays={c.expiry_days}
           onClose={() => setStoreOpen(false)}
           onConfirm={(q, storage, expiresAt, userSet) => {
             setInventory([...getInventory(), {
               id: newId('lot'), ingredientId: r.ingredientId, quantityBase: q, displayLabel: formatBase(q, ing.baseUnit),
               purchasedAt: today(), storage, expiresAt, expiryUserSet: userSet,
             }]);
-            const original = shown.originalQuantityBase ?? r.quantityBase;
-            recordDecision(shown.resultId, r.ingredientId, r.verdict, q < original ? 'reduce' : 'buy');
+            recordDecision(shown.resultId, r.ingredientId, 'buy');
             clearDraft();
             session.shown = null;
             toast('냉장고에 담았어요');
@@ -274,19 +252,12 @@ function MealBlocks({ now, total }: { now: number; total: number }) {
   );
 }
 
-function unitInput(base: 'g' | 'ml' | 'ea') {
-  return base === 'ea' ? ('개' as const) : base;
-}
-
-function BasisSheet({ unit, portion, weekly, onClose, onSave }: {
-  unit: string; portion: number; weekly: number; onClose: () => void; onSave: (portion: number, weekly: number) => void;
+function BasisSheet({ unit, portion, onClose, onSave }: {
+  unit: string; portion: number; onClose: () => void; onSave: (portion: number) => void;
 }) {
   const [p, setP] = useState(String(portion));
-  const [w, setW] = useState(String(weekly));
   const pn = Number(p);
-  const wn = Number(w);
   const pErr = !(pn >= 1) ? '1 이상으로 넣어 주세요' : null;
-  const wErr = !(Number.isInteger(wn) && wn >= 1 && wn <= 21) ? '1 ~ 21회로 넣어 주세요' : null;
   return (
     <BottomSheet title="계산 기준 수정" onClose={onClose}>
       <div className="field">
@@ -295,14 +266,8 @@ function BasisSheet({ unit, portion, weekly, onClose, onSave }: {
           onChange={(e) => setP(e.target.value.replace(/[^\d.]/g, ''))} />
         {pErr && <p className="field-error">{pErr}</p>}
       </div>
-      <div className="field">
-        <label className="field-label" htmlFor="b-weekly">주간 집밥 횟수 (회)</label>
-        <input id="b-weekly" className="input" inputMode="numeric" value={w} aria-invalid={wErr ? true : undefined}
-          onChange={(e) => setW(e.target.value.replace(/[^\d]/g, ''))} />
-        {wErr && <p className="field-error">{wErr}</p>}
-      </div>
-      <button type="button" className="btn btn-primary btn-block" disabled={!!pErr || !!wErr}
-        aria-disabled={!!pErr || !!wErr} onClick={() => onSave(pn, wn)}>저장하고 다시 계산</button>
+      <button type="button" className="btn btn-primary btn-block" disabled={!!pErr}
+        aria-disabled={!!pErr} onClick={() => onSave(pn)}>저장하고 다시 계산</button>
     </BottomSheet>
   );
 }

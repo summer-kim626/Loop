@@ -21,7 +21,7 @@ export const QUANTITY_RULES: Record<ScenarioId, QuantityRule> = {
 /** 시나리오 버튼 보조 설명 — 앱 시나리오 설명에는 가격 · 소포장 비교가 있어 쓰지 않는다 */
 export const SCENARIO_HINT: Record<ScenarioId, string> = {
   onion: '냉장고에 없는 재료',
-  chicken: '많이 사면 남을 수 있는 재료',
+  chicken: '냉장 기한이 짧은 재료',
   egg: '이미 재고가 있는 재료',
 };
 

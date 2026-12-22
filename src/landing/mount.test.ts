@@ -17,11 +17,12 @@ describe('landing mount (REQ-133)', () => {
   let root: HTMLElement;
   beforeEach(() => { root = setup(); mountSimulator(root); });
 
-  it('구역을 보이고 처음엔 양파 1kg · 그대로 사기', () => {
+  it('구역을 보이고 처음엔 양파 1kg · 10끼 · 판정 없음', () => {
     expect(root.hidden).toBe(false);
     expect(text('[data-sim="qty"]')).toBe('1kg');
-    expect(text('[data-sim="result"]')).toContain('그대로 사기');
-    expect(text('[data-sim="result"]')).toContain('그대로 사도 좋아요');
+    expect(text('[data-sim="result"]')).toContain('10끼');
+    expect(text('[data-sim="result"]')).toContain('냉장 21일 안에 드세요');
+    expect(text('[data-sim="result"]')).not.toMatch(/그대로 사|줄여서|사지 않|집에 이미/);
     expect(text('[data-sim="fridge"]')).toContain('재고가 없어요');
   });
 
@@ -31,14 +32,16 @@ describe('landing mount (REQ-133)', () => {
     expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
   });
 
-  it('닭다리살 → 줄여서 사기 · 2kg, 계란 → 사지 않기 · 재고 18개', () => {
+  it('닭다리살 2kg → 12끼 · 냉동 안내, 계란 30개 → 15끼 · 집에 9끼', () => {
     const chips = document.querySelectorAll<HTMLButtonElement>('[data-sim="chips"] button');
     chips[1].click();
     expect(text('[data-sim="qty"]')).toBe('2kg');
-    expect(text('[data-sim="result"]')).toContain('줄여서 사기');
+    expect(text('[data-sim="result"]')).toContain('12끼');
+    expect(text('[data-sim="result"]')).toContain('냉장 1일 안에 드세요나눠서 냉동하면 90일까지 보관할 수 있어요');
     chips[2].click();
     expect(text('[data-sim="qty"]')).toBe('30개');
-    expect(text('[data-sim="result"]')).toContain('이번엔 사지 않기');
+    expect(text('[data-sim="result"]')).toContain('15끼');
+    expect(text('[data-sim="result"]')).toContain('집에 이미 9끼 있어요');
     expect(text('[data-sim="fridge"]')).toContain('18개');
   });
 
@@ -56,9 +59,8 @@ describe('landing mount (REQ-133)', () => {
     expect(minus.disabled).toBe(false);
   });
 
-  it('앱으로 가는 링크가 있고 판정 기호는 스크린리더에서 숨긴다', () => {
+  it('앱으로 가는 링크가 있다', () => {
     expect((q('[data-sim="result"] a.cta') as HTMLAnchorElement).getAttribute('href')).toBe('/');
-    expect(q('.sim-badge-mark').getAttribute('aria-hidden')).toBe('true');
   });
 
   it('localStorage를 쓰지 않는다', () => {

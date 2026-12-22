@@ -87,18 +87,18 @@ describe('재고 수정 · 삭제 (REQ-093 · REQ-094)', () => {
   });
 });
 
-describe('수정 · 삭제한 재고가 사기 전 확인 판정에 반영 (REQ-093 · REQ-094 · N-05 Must 3)', () => {
-  it('계란 30구: 재고 계란 18개면 skip, 삭제하면 skip 아님, 2개로 줄이면 skip 아님', () => {
+describe('수정 · 삭제한 재고가 집에 있는 끼니에 반영 (REQ-093 · REQ-094 · REQ-136)', () => {
+  it('계란 30구: 재고 18개면 9끼, 삭제하면 0끼, 2개로 줄이면 1끼', () => {
     const seed = seedInventory(TODAY);
-    const verdict = (inventory: typeof seed) => {
+    const inStock = (inventory: typeof seed) => {
       const out = simulate(inputFor('egg'), ctxFor('egg', { inventory }));
       if (!out.ok) throw new Error('simulate failed');
-      return out.result.verdict;
+      return out.result.calc.meals_in_stock;
     };
-    expect(verdict(seed)).toBe('skip');
-    expect(verdict(removeLot(seed, 'seed-egg'))).not.toBe('skip');
+    expect(inStock(seed)).toBe(9);
+    expect(inStock(removeLot(seed, 'seed-egg'))).toBe(0);
     const two = updateLot(seed, 'seed-egg', { quantityBase: 2, storage: 'fridge', expiresAt: addDays(TODAY, 5), expiryEdited: false });
-    expect(verdict(two)).not.toBe('skip');
+    expect(inStock(two)).toBe(1);
   });
 });
 

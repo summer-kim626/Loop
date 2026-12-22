@@ -42,7 +42,7 @@ describe('사용 모드 · 기본값 (REQ-100 · REQ-101 · design D1 · D2)', (
     expect(getMode()).toBe('demo');
   });
   it('빈 냉장고로 시작: 재고 · 소비 이력 · 결정 기록 · 초안 비움', () => {
-    recordDecision('r1', 'egg', 'skip', 'skip');
+    recordDecision('r1', 'egg', 'skip');
     saveDraft({ ...EMPTY_DRAFT, name: '계란' });
     startEmpty();
     expect(getMode()).toBe('real');
@@ -82,7 +82,7 @@ describe('내 냉장고 모드의 오류 체험 무시 (REQ-101)', () => {
 describe('백업 만들기 · 읽기 (REQ-102 · REQ-103 · design D4 · D5)', () => {
   it('파일 이름 · 버전 · 네 항목, 초안 · 시연 설정 제외', () => {
     setInventory([lot('egg', 10, 3)]);
-    recordDecision('r1', 'egg', 'skip', 'buy');
+    recordDecision('r1', 'egg', 'buy');
     saveDraft({ ...EMPTY_DRAFT, name: '우유' });
     setDemo({ failureEnabled: true, failureType: 'timeout' });
     const b = buildBackup();
@@ -92,6 +92,12 @@ describe('백업 만들기 · 읽기 (REQ-102 · REQ-103 · design D4 · D5)', (
     expect(b.data.inventory).toHaveLength(1);
     expect(b.data.decisions).toHaveLength(1);
     expect(text(b)).not.toMatch(/failureEnabled|우유/);
+  });
+  it('판정이 든 이전 백업도 통과 (REQ-042)', () => {
+    const b = buildBackup();
+    b.data.decisions = [{ id: 'a', resultId: 'a', date: TODAY, ingredientId: 'egg', systemVerdict: 'skip', choice: 'reduce' }];
+    const r = parse(b);
+    expect(r.ok && r.backup.data.decisions).toEqual(b.data.decisions);
   });
   it('정상 파일은 통과', () => {
     const r = parse(buildBackup());

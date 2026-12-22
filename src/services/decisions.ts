@@ -1,18 +1,23 @@
 import { startOfWeek, today } from '../lib/clock';
 import { newId } from '../lib/ids';
 import { KEYS, isRealMode, read, write } from '../lib/storage';
-import type { Verdict } from '../domain/verdict';
+
+/** 사용자의 결정: 샀어요 / 안 샀어요 (REQ-042) */
+export type Choice = 'buy' | 'skip';
+/** 판정이 있던 이전 버전의 값. 읽기만 하고 새로 쓰지 않는다 */
+type LegacyVerdict = Choice | 'reduce';
 
 export interface DecisionRecord {
   id: string;
   resultId: string;
   date: string;
   ingredientId: string | null;
-  systemVerdict: Verdict;
-  choice: Verdict;
+  choice: LegacyVerdict;
+  /** 이전 버전 기록에만 있다 */
+  systemVerdict?: LegacyVerdict;
 }
 
-const VERDICTS: readonly string[] = ['buy', 'reduce', 'skip'];
+const CHOICES: readonly string[] = ['buy', 'reduce', 'skip'];
 
 /** 결정 기록 형식 검증 — 백업 불러오기에도 쓴다 (data-backup design D5) */
 export const isDecisionRecords = (v: unknown): v is DecisionRecord[] =>
@@ -21,7 +26,8 @@ export const isDecisionRecords = (v: unknown): v is DecisionRecord[] =>
     const d = r as Record<string, unknown>;
     return typeof d.id === 'string' && typeof d.resultId === 'string' && typeof d.date === 'string'
       && (d.ingredientId === null || typeof d.ingredientId === 'string')
-      && VERDICTS.includes(d.systemVerdict as string) && VERDICTS.includes(d.choice as string);
+      && CHOICES.includes(d.choice as string)
+      && (d.systemVerdict === undefined || CHOICES.includes(d.systemVerdict as string));
   });
 
 const EMPTY: DecisionRecord[] = [];
@@ -35,11 +41,11 @@ export function setDecisions(list: DecisionRecord[]): void {
 }
 
 /** 같은 결과(resultId)의 기록은 덮어쓴다 (REQ-042) */
-export function recordDecision(resultId: string, ingredientId: string | null, systemVerdict: Verdict, choice: Verdict): void {
+export function recordDecision(resultId: string, ingredientId: string | null, choice: Choice): void {
   const list = getDecisions();
   const existing = list.find((r) => r.resultId === resultId);
   const rec: DecisionRecord = {
-    id: existing?.id ?? newId('dec'), resultId, date: today(), ingredientId, systemVerdict, choice,
+    id: existing?.id ?? newId('dec'), resultId, date: today(), ingredientId, choice,
   };
   write(KEYS.decisions, existing ? list.map((r) => (r.resultId === resultId ? rec : r)) : [...list, rec]);
 }

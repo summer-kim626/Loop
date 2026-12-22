@@ -66,12 +66,12 @@ describe('소비기한 자동 · 직접 · 구매일 (REQ-124 · REQ-125)', () =
     expect(expiryText(d.items[0].expiresAt!, d.purchasedAt)).toBe('소비기한 12월 20일까지 · 약 5일');
   });
 
-  it('감자 실온 → 냉장으로 바꾸면 1월 5일 · 약 3주', () => {
+  it('감자 실온 → 냉장으로 바꾸면 12월 22일 · 약 7일', () => {
     let d = add(emptyDraft(T), 'potato');
     expect(d.items[0].expiresAt).toBe('2026-12-29');
     d = setStorage(d, d.items[0].key, 'fridge');
-    expect(d.items[0].expiresAt).toBe('2027-01-05');
-    expect(expiryText(d.items[0].expiresAt!, d.purchasedAt)).toBe('소비기한 1월 5일까지 · 약 3주');
+    expect(d.items[0].expiresAt).toBe('2026-12-22');
+    expect(expiryText(d.items[0].expiresAt!, d.purchasedAt)).toBe('소비기한 12월 22일까지 · 약 7일');
   });
 
   it('가이드가 없는 보관 방법(두부 냉동) → 기한 비움 · no_guide', () => {
