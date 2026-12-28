@@ -73,7 +73,7 @@ GA4의 "브라우저 기록 이벤트 기반 페이지 변경"을 끄고 Google 
 | 양식 상호작용 켜짐 | `form_start` 이중 집계 가능 | 끔 |
 | 주요 이벤트에 `decision_complete`가 없음 | 핵심 전환으로 잡히지 않음 | `decision_complete` 추가. 기본 지정된 `purchase`는 Loop가 보내지 않으므로 그대로 둔다 |
 | GA4 이벤트 태그와 Meta 픽셀 태그가 DOM 준비 때도 실행 | GA4에 `gtm.dom` 이벤트가 섞이고, Meta의 첫 PageView가 두 번 잡힘 | 두 태그에서 DOM 준비 트리거를 뺀다. 앱이 보내는 `page_view`가 대신한다 |
-| Meta 픽셀 태그 | 이벤트 이름이 Meta로도 감. `sign_up`은 CompleteRegistration으로 바뀜 | 유지(E12). Meta 이벤트 관리자에서 버튼 글자를 모으는 자동 이벤트는 끄기를 권장 |
+| Meta 픽셀 태그 | 이벤트 이름이 Meta로도 감. `sign_up`은 CompleteRegistration으로 바뀜 | 유지(E12). 태그의 `Disable Automatic Configuration`과 `Disable History Event Tracking`을 반드시 켠다. 끄면 버튼 글자(재료 이름 포함)와 이중 PageView가 전송된다 |
 | Microsoft Clarity 태그 | 화면이 기록됨 | 유지(E12). 앱 글자는 코드에서 가림(REQ-151) |
 | GA4 이벤트 태그가 GA4 자동 이벤트도 다시 전송 | `scroll` 이중 집계 (미리보기에서 발견) | 예외 트리거 `Loop 예외 - GA4 자동 이벤트` 연결 |
 
