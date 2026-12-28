@@ -81,8 +81,8 @@
 | REQ-140 | 가입하면서 추가: 시연 모드는 예시 데이터를 지우고 내 냉장고 모드로, 기존 기기는 데이터 유지 **(신규)** | 사용자 결정 A2 · A7 · A8 · A10(2026-12-22) | `ask-before-adding-to-fridge` | membership: 가입하면서 추가 | 1.1 · 2.1 | `src/services/membership.ts` `joinAndAdd` · `src/pages/Result.tsx` | `src/pages/membership.test.tsx` · 브라우저 375px | 구현 완료 |
 | REQ-141 | 재고 직접 등록의 마지막 저장에서 가입 요청 **(신규)** | 사용자 결정 A5 · A9 · A10(2026-12-22) | `ask-before-adding-to-fridge` | inventory-registration: 미가입자의 담기 | 2.2 | `src/pages/Register.tsx` | `src/pages/membership.test.tsx` · 브라우저 375px | 구현 완료 |
 | REQ-142 | GTM 설치: `index.html` · `landing.html`에 같은 Loop 전용 컨테이너(`GTM-5PM6TTZD`) 코드 **(신규)** | 사용자 결정 G1 ~ G4(2026-12-22) | `add-gtm` | analytics: GTM 설치 | 1.1 · 1.2 | `index.html` · `landing.html` | 브라우저 `/` · `/fridge` · `/landing.html` | 검증 완료 |
-| REQ-143 | Search Console 소유권 인증 파일을 사이트 최상위 주소에서 제공 **(신규)** | 사용자 요청 2026-12-23, N-12 | `add-search-console` | search-indexing: 소유권 인증 파일 | 1.1 · 1.3 · 2.2 · 3.1 | `public/google06a27e202a41b976.html` | `dist/` · `vite preview` 응답 비교 | 구현 완료 (배포 확인 대기) |
-| REQ-144 | 사이트맵(`/` · `/landing`)과 robots.txt 제공 **(신규)** | 사용자 요청 2026-12-23, N-13 · N-14 | `add-search-console` | search-indexing: 사이트맵과 수집 안내 | 1.2 · 1.3 · 2.2 · 3.2 · 3.3 | `public/sitemap.xml` · `public/robots.txt` | `dist/` · `vite preview` 응답 비교 · XML 검사 | 구현 완료 (배포 확인 대기) |
+| REQ-143 | Search Console 소유권 인증 파일을 사이트 최상위 주소에서 제공 **(신규)** | 사용자 요청 2026-12-23, N-12 | `add-search-console` | search-indexing: 소유권 인증 파일 | 1.1 · 1.3 · 2.2 · 3.1 | `public/google06a27e202a41b976.html` | `dist/` · `vite preview` · 배포 사이트 응답 비교 | 구현 완료 (Search Console 확인 대기) |
+| REQ-144 | 사이트맵(`/` · `/landing`)과 robots.txt 제공 **(신규)** | 사용자 요청 2026-12-23, N-13 · N-14 | `add-search-console` | search-indexing: 사이트맵과 수집 안내 | 1.2 · 1.3 · 2.2 · 3.2 · 3.3 | `public/sitemap.xml` · `public/robots.txt` | `dist/` · `vite preview` · 배포 사이트 응답 비교 · XML 검사 | 구현 완료 (Search Console 확인 대기) |
 
 > 태스크 번호는 각 change의 `tasks.md` 기준. 모든 change의 마지막 태스크는 이 문서 갱신이다.
 
@@ -137,3 +137,4 @@
 | 2026-12-22 | REQ-142 | `add-gtm` 구현(사용자 승인): `index.html` · `landing.html`에 `GTM-5PM6TTZD` 설치. 테스트 271개 · 빌드 통과, 로컬 미리보기에서 GTM 로드 확인. 배포 사이트에서 ID 확인 |
 | 2026-12-23 | REQ-143 · 144 | 신규 change `add-search-console` 명세 작성(사용자 요청: Search Console 등록). 결정 C1 ~ C5 최종 검토 대기, 인증 파일 전달 대기. 실습 교안 N-12 ~ N-14 등록. 코드 미변경, 구현 승인 대기 |
 | 2026-12-23 | REQ-143 · 144 | `add-search-console` 구현(사용자 승인, C1 ~ C5 확정): `public/`에 인증 파일 · `sitemap.xml` · `robots.txt` 추가. 테스트 271개 · 빌드 통과. 배포 확인과 Search Console 작업(사용자) 대기 |
+| 2026-12-23 | REQ-143 · 144 | `add-search-console` 배포 확인: 배포 사이트의 세 파일 본문이 `public/`과 일치, `/` · `/fridge` · `/landing` 정상. 소유권 확인 · 사이트맵 제출 · 색인 요청(사용자) 대기 |
