@@ -1,6 +1,9 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { DATA_TEXT, agree, refuse } from '../analytics';
+import { track } from '../analytics/events';
 import { BottomSheet } from './BottomSheet';
+import { useConsent } from './ConsentBanner';
 import { JOIN_TEXT } from './JoinNotice';
 import { ScenarioPicker } from './ScenarioPicker';
 import { useToast } from './Toast';
@@ -30,6 +33,7 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   const real = mode === 'real';
   const member = useStored(isMember);
   const joinLabel = (label: string) => (member ? label : `가입하고 ${label}`);
+  const collecting = useConsent() === 'granted';
   const navigate = useNavigate();
   const toast = useToast();
   const [pending, setPending] = useState<ScenarioId | null>(null);
@@ -55,6 +59,7 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
     setConfirmMode(false);
     void requestPersist();
     toast('내 냉장고 모드로 바꿨어요');
+    if (!member) track('sign_up', { method: 'demo', sign_up_source: 'mode_switch' });
   };
 
   const toDemo = () => {
@@ -83,6 +88,7 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
     setPreview(null);
     void requestPersist();
     toast('백업을 불러왔어요');
+    if (!member) track('sign_up', { method: 'demo', sign_up_source: 'backup_import' });
   };
 
   const days = daysSinceExport(meta);
@@ -202,7 +208,12 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
         {real && meta.persist && meta.persist !== 'unsupported' && (
           <p className="field-hint" style={{ margin: 0 }}>{PERSIST_TEXT[meta.persist]}</p>
         )}
-        <p className="field-hint" style={{ margin: 0 }}>데이터는 이 기기의 브라우저와 내려받은 파일에만 있어요. 어디로도 보내지 않아요.</p>
+        <div className="toggle">
+          <span className="field-label" id="consent-label">이용 기록 모으기</span>
+          <button type="button" role="switch" className="switch" aria-checked={collecting} aria-labelledby="consent-label"
+            onClick={collecting ? refuse : agree} />
+        </div>
+        <p className="field-hint" style={{ margin: 0 }}>{DATA_TEXT}</p>
       </section>
     </BottomSheet>
   );

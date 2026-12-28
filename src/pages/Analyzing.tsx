@@ -60,11 +60,12 @@ export function Analyzing() {
       .then((out) => {
         session.pending = null;
         session.lastInput = req.input;
+        session.lastKind = req.kind;
         if (out.ok) {
           session.error = null;
           session.shown = {
             resultId: newId('res'), input: req.input, result: out.result, answer: out.answer,
-            question: req.input.question, lowConfidence: out.lowConfidence,
+            question: req.input.question, lowConfidence: out.lowConfidence, kind: req.kind,
           };
           navigate('/simulate/result', { replace: true });
         } else if (out.error === 'unit_unsupported') {

@@ -1,6 +1,8 @@
 import { Navigate, useNavigate } from 'react-router-dom';
 import { eulReul, eunNeun } from '../lib/josa';
 import { useState } from 'react';
+import { track } from '../analytics/events';
+import { inputParams } from '../analytics/ingredient';
 import { Header } from '../components/Header';
 import { AlertIcon, SearchIcon } from '../components/Icons';
 import { useToast } from '../components/Toast';
@@ -23,7 +25,9 @@ export function ErrorPage() {
   if (!err || !input) return <Navigate to="/simulate" replace />;
 
   const retry = (patch = {}) => {
-    session.pending = { input: { ...input, ...patch } };
+    const next = { ...input, ...patch };
+    session.pending = { input: next, kind: session.lastKind };
+    track('simulation_submit', { submit_source: 'retry', ...inputParams(next) });
     navigate('/simulate/analyzing', { replace: true });
   };
   const edit = () => navigate('/simulate', { replace: true });

@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { track } from '../analytics/events';
+import { inputParams } from '../analytics/ingredient';
+import { onSeen } from '../analytics/seen';
 import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ScenarioPicker } from '../components/ScenarioPicker';
@@ -96,12 +99,23 @@ export function SimulateInput() {
   latest.current = draft;
   useEffect(() => () => saveDraft(latest.current), []);
 
+  // 이용 이벤트 (REQ-148): 계산기 노출 · 입력 시작은 화면에 들어올 때마다 1회
+  const card = useRef<HTMLElement>(null);
+  const started = useRef(false);
+  useEffect(() => (card.current ? onSeen(card.current, () => track('simulator_view', { view_location: 'app' })) : undefined), []);
+  const markStart = () => {
+    if (started.current) return;
+    started.current = true;
+    track('form_start', { form_id: 'purchase_form' });
+  };
+
   const { errors, complete } = validateDraft(draft);
   const ingredient = getIngredient(draft.ingredientId);
   const suggestions = useMemo(() => (ingredient ? [] : suggest(draft.name)), [draft.name, ingredient]);
   const empty = isDraftEmpty(draft);
 
   const update = (patch: Partial<PurchaseDraft>) => {
+    markStart();
     setHint(null);
     setDraft((d) => {
       const next = { ...d, ...patch };
@@ -128,11 +142,14 @@ export function SimulateInput() {
       return;
     }
     saveDraft(draft);
-    session.pending = { input: draftToInput(draft, question) };
+    const input = draftToInput(draft, question);
+    session.pending = { input };
+    track('simulation_submit', { submit_source: question ? 'question_chip' : 'cta', ...inputParams(input) });
     navigate('/simulate/analyzing');
   };
 
   const fillExample = (id: ScenarioId) => {
+    markStart();
     applyScenario(id, { overwriteData: false });
     setDraft(loadDraft());
     setExampleOpen(false);
@@ -169,7 +186,7 @@ export function SimulateInput() {
           </section>
         )}
 
-        <section className="card stack" aria-label="사려는 재료">
+        <section ref={card} className="card stack" aria-label="사려는 재료">
           <div className="field">
             <label className="field-label" htmlFor="ing-name">재료</label>
             <div className="input-wrap">

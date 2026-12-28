@@ -53,6 +53,7 @@ export function mountSimulator(root: HTMLElement | null = document.getElementByI
       const p = el('p', 'sim-error', '계산하지 못했어요. 앱에서 다시 해 보세요');
       const a = el('a', 'cta sm', '앱 열기');
       a.href = '/';
+      a.dataset.cta = 'simulator_error';
       result!.append(p, a);
       return;
     }
@@ -81,6 +82,7 @@ export function mountSimulator(root: HTMLElement | null = document.getElementByI
     const note = el('p', 'sim-note', '끼니 수와 소비기한은 추정값이에요');
     const cta = el('a', 'cta sm', '내 재고로 계산하기');
     cta.href = '/';
+    cta.dataset.cta = 'simulator_result';
     const arrow = el('span', 'arrow', '→');
     arrow.setAttribute('aria-hidden', 'true');
     cta.append(document.createTextNode(' '), arrow);

@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { enterPage } from './analytics/events';
+import { ConsentBanner } from './components/ConsentBanner';
 import { TabBar } from './components/TabBar';
 import { ToastProvider } from './components/Toast';
 import { StorageErrorNotice } from './components/StorageErrorNotice';
@@ -17,13 +20,27 @@ function KeyedInput() {
   return <SimulateInput key={location.key} />;
 }
 
+/** 화면이 바뀔 때마다 page_view 1회 (REQ-150). 화면 이벤트보다 먼저 가도록 Routes 앞에 둔다 */
+function PageViews() {
+  const { pathname } = useLocation();
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (last.current === pathname) return;
+    last.current = pathname;
+    enterPage(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function AppRoutes() {
   return (
     <ToastProvider>
+      <PageViews />
       <StorageErrorNotice />
       <div className="app">
         <TabBar />
         <div className="app-frame">
+          <ConsentBanner />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/simulate" element={<KeyedInput />} />

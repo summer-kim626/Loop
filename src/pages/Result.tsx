@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { euroRo } from '../lib/josa';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { isFirstView, track, type Choice } from '../analytics/events';
+import { stockParams } from '../analytics/ingredient';
 import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
@@ -43,6 +45,12 @@ export function Result() {
   const [skipOpen, setSkipOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // 결과 하나에 한 번만 (REQ-148)
+  useEffect(() => {
+    if (!shown || !isFirstView(shown.resultId)) return;
+    track('simulation_complete', { result_type: shown.kind ?? 'initial', ...stockParams(shown.result.ingredientId, shown.result.quantityBase) });
+  }, [shown]);
+
   if (!shown) return <Navigate to="/simulate" replace />;
   const { result: r, input } = shown;
   const c = r.calc;
@@ -57,27 +65,39 @@ export function Result() {
     const cap = restMeals > 0 ? restMeals : c.meals_total;
     return need ? Math.max(1, Math.min(cap, Math.floor(r.quantityBase / need + 1e-6))) : 1;
   };
+  const what = stockParams(r.ingredientId, r.quantityBase);
+  const openDecision = (choice: Choice) => {
+    track('decision_start', { choice, ...what });
+    (choice === 'buy' ? setStoreOpen : setSkipOpen)(true);
+  };
+  const cancelDecision = (choice: Choice, cancel_type: 'cancel_button' | 'close') => {
+    track('decision_cancel', { choice, cancel_type });
+    (choice === 'buy' ? setStoreOpen : setSkipOpen)(false);
+  };
   const replace = (next: ShownResult) => { session.shown = next; setShown(next); };
 
   const applyBasis = (portion: number) => {
+    track('simulation_recalculate', { recalc_type: 'basis_edit', ...what });
     const prev = getProfile();
     setProfile({ ...prev, portionOverrides: { ...prev.portionOverrides, [r.ingredientId]: portion } });
     const out = recalc(input);
     if (out.ok) {
-      replace({ ...shown, resultId: newId('res'), result: out.result, answer: undefined, question: undefined, lowConfidence: false });
+      replace({ ...shown, resultId: newId('res'), result: out.result, answer: undefined, question: undefined, lowConfidence: false, kind: 'recalculated' });
       setNotice('새 기준으로 다시 계산했어요');
     }
     setEditOpen(false);
   };
 
   const ask = (q: string) => {
-    session.pending = { input: { ...input, question: q } };
+    track('simulation_recalculate', { recalc_type: 'question_chip', ...what });
+    session.pending = { input: { ...input, question: q }, kind: 'recalculated' };
     navigate('/simulate/analyzing');
   };
 
   /** 안 사기 확정: 기록 · 초안 삭제 후 입력 화면으로 (REQ-042 · REQ-030) */
   const confirmSkip = () => {
     recordDecision(shown.resultId, r.ingredientId, 'skip');
+    track('decision_complete', { choice: 'skip', ...what });
     clearDraft();
     session.shown = null;
     toast('안 사기로 기록했어요');
@@ -85,8 +105,10 @@ export function Result() {
   };
 
   /** 샀어요 확정: 추가 여부와 상관없이 기록하고 홈으로 (REQ-042 · REQ-046) */
-  const finishBuy = (message: string) => {
+  const finishBuy = (message: string, afterRecord?: () => void) => {
     recordDecision(shown.resultId, r.ingredientId, 'buy');
+    track('decision_complete', { choice: 'buy', ...what });
+    afterRecord?.();
     clearDraft();
     session.shown = null;
     toast(message);
@@ -98,11 +120,15 @@ export function Result() {
       id: newId('lot'), ingredientId: r.ingredientId, quantityBase: q, displayLabel: formatBase(q, ing.baseUnit),
       purchasedAt: today(), storage: r.storage, expiresAt, expiryUserSet: false,
     };
+    const added = () => track('inventory_add', { add_source: 'result', item_count: 1, ...stockParams(r.ingredientId, q) });
     if (member) {
-      setInventory([...getInventory(), lot]);
-      finishBuy('냉장고에 추가했어요');
+      const saved = setInventory([...getInventory(), lot]);
+      finishBuy('냉장고에 추가했어요', saved ? added : undefined);
     } else if (joinAndAdd([lot])) {
-      finishBuy('가입하고 냉장고에 추가했어요');
+      finishBuy('가입하고 냉장고에 추가했어요', () => {
+        added();
+        track('sign_up', { method: 'demo', sign_up_source: 'result' });
+      });
     }
   };
 
@@ -231,8 +257,8 @@ export function Result() {
       <div className="cta-bar">
         {/* 결정 버튼: 안 살게요 3 : 샀어요 7 (REQ-137) */}
         <div className="decide-actions">
-          <button type="button" className="btn btn-skip" onClick={() => setSkipOpen(true)}>안 살게요</button>
-          <button type="button" className="btn btn-primary" onClick={() => setStoreOpen(true)}>샀어요</button>
+          <button type="button" className="btn btn-skip" onClick={() => openDecision('skip')}>안 살게요</button>
+          <button type="button" className="btn btn-primary" onClick={() => openDecision('buy')}>샀어요</button>
         </div>
       </div>
 
@@ -241,17 +267,17 @@ export function Result() {
           onClose={() => setEditOpen(false)} onSave={applyBasis} />
       )}
       {skipOpen && (
-        <BottomSheet title={`${r.ingredientName} ${r.quantityLabel}, 안 살까요?`} onClose={() => setSkipOpen(false)}>
+        <BottomSheet title={`${r.ingredientName} ${r.quantityLabel}, 안 살까요?`} onClose={() => cancelDecision('skip', 'close')}>
           <p className="sheet-text">안 사기로 기록하고 입력한 내용은 지워요.</p>
           <div className="lot-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setSkipOpen(false)}>취소</button>
+            <button type="button" className="btn btn-ghost" onClick={() => cancelDecision('skip', 'cancel_button')}>취소</button>
             <button type="button" className="btn btn-primary" onClick={confirmSkip}>네, 안 살게요</button>
           </div>
         </BottomSheet>
       )}
       {storeOpen && (
         <StoreSheet unit={unit} quantity={r.quantityBase} storage={r.storage} expiryDays={c.expiry_days}
-          onClose={() => setStoreOpen(false)}
+          onClose={() => cancelDecision('buy', 'close')}
           freezeHint={r.freezeDays !== null} member={member}
           onAdd={addToFridge} onSkipAdd={() => finishBuy('산 것으로 기록했어요')} />
       )}

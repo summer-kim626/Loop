@@ -3,13 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- Google Tag Manager (REQ-142) -->
-  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-5PM6TTZD');</script>
-  <!-- End Google Tag Manager -->
   <title>Loop — 사기 전에, 몇 끼가 되는지 먼저</title>
   <meta name="description" content="살 재료와 양을 넣으면 내 냉장고 재고, 한 끼 소비량, 소비기한으로 몇 끼가 되는지 계산해요. 가입 없이 바로 계산할 수 있어요." />
   <link rel="icon" href="/landing/logo/loop-symbol.png" />
@@ -98,6 +91,19 @@
     .cta:hover .arrow { transform: translateX(4px); }
 
     .deco { position: absolute; pointer-events: none; user-select: none; z-index: 0; }
+
+    /* ---------- 수집 동의 배너 (REQ-145) ---------- */
+    .consent {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px;
+      padding: 12px 20px; background: var(--cream-card); color: var(--text); font-size: 15px; line-height: 1.5;
+    }
+    .consent p { margin: 0; flex: 0 1 auto; }
+    .consent div { display: flex; gap: 8px; }
+    .consent button {
+      min-width: 88px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--cta);
+      background: transparent; color: var(--cta); font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .consent button:focus-visible { outline: 3px solid var(--cta); outline-offset: 2px; }
 
     /* ---------- 1. Hero ---------- */
     .hero { padding: 36px 0 0; }
@@ -298,10 +304,6 @@
   </style>
 </head>
 <body>
-  <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5PM6TTZD"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-  <!-- End Google Tag Manager (noscript) -->
 
   <!-- 1. Hero -->
   <header class="hero dark">
@@ -319,7 +321,7 @@
           집에 이미 몇 끼가 있는지 알려 드려요.
         </p>
         <div class="hero-cta">
-          <a class="cta" href="/">Loop로 계산해 보기 <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="cta" data-cta="hero" href="/">Loop로 계산해 보기 <span class="arrow" aria-hidden="true">→</span></a>
           <small>가입 없이 바로 계산할 수 있어요</small>
         </div>
       </div>
@@ -432,8 +434,8 @@
             </svg>
             <span class="divider" aria-hidden="true"></span>
             <div>
-              <h3>내 기록은 내 기기에만</h3>
-              <p>계산은 가입 없이 할 수 있어요. 재고와 소비 기록은 이 기기에만 저장돼요.</p>
+              <h3>내 기록은 내 기기에</h3>
+              <p>계산은 가입 없이 할 수 있어요. 재고와 소비 기록은 이 기기에 저장돼요. 동의하면 이용 기록을 서비스 개선과 광고 측정에 써요.</p>
             </div>
           </div>
         </div>
@@ -444,12 +446,12 @@
         <img class="deco lettuce-leaf" src="/landing/produce/lettuce-leaf.png" alt="" />
         <div class="wrap">
           <h2 id="closing-title">다음 장보기 전에, <em>한 번만 계산해</em> 보세요</h2>
-          <a class="cta" href="/">Loop로 계산해 보기 <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="cta" data-cta="closing" href="/">Loop로 계산해 보기 <span class="arrow" aria-hidden="true">→</span></a>
         </div>
       </section>
     </div>
   </main>
 
-  <script type="module" src="/src/landing/mount.ts"></script>
+  <script type="module" src="/src/landing/main.ts"></script>
 </body>
 </html>

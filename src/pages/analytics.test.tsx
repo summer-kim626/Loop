@@ -1,0 +1,232 @@
+import { StrictMode } from 'react';
+import { act, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../App';
+import { CONSENT_TEXT, DATA_TEXT, page } from '../analytics';
+import { getConsent } from '../analytics/consent';
+import { setNow } from '../lib/clock';
+import { clearAll, getInventory, setDemo, setMember } from '../lib/storage';
+import { TIMEOUT_MS } from '../services/analyze';
+import { getDecisions } from '../services/decisions';
+import { EMPTY_DRAFT, saveDraft } from '../services/draft';
+import { gtmScripts, grant, names, resetAnalytics, sent, sentOnly, stubObserver } from '../test/analytics';
+import { TODAY } from '../test/fixtures';
+import { renderApp } from '../test/render';
+
+beforeEach(() => { resetAnalytics(); vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); act(() => clearAll()); vi.useRealTimers(); setNow(null); resetAnalytics(); });
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const wait = (ms = TIMEOUT_MS + 500) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const draft = (patch = {}) => saveDraft({ ...EMPTY_DRAFT, name: '양파', ingredientId: 'onion', quantity: '1', unit: 'kg', ...patch });
+const onion = { ingredient_category: 'vegetable', quantity_range: 'medium' };
+async function toResult(patch = {}) {
+  draft(patch);
+  const app = renderApp('/simulate');
+  await app.user.click(button('분석하기'));
+  await wait();
+  return app.user;
+}
+const paths = () => sent().filter((e) => e.event === 'page_view').map((e) => new URL(e.page_location as string).pathname);
+
+describe('동의 배너와 설정 (REQ-145 ~ REQ-147)', () => {
+  it('고르지 않아도 결정까지 할 수 있고 아무것도 보내지 않는다', async () => {
+    const user = await toResult();
+    expect(screen.getByText(CONSENT_TEXT)).toBeInTheDocument();
+    await user.click(button('안 살게요'));
+    await user.click(button('네, 안 살게요'));
+    expect(getDecisions()).toHaveLength(1);
+    expect(window.dataLayer).toBeUndefined();
+  });
+  it('동의하면 배너가 사라지고, 동의 전에 본 결과는 보내지 않는다', async () => {
+    const user = await toResult();
+    await user.click(button('동의'));
+    expect(screen.queryByText(CONSENT_TEXT)).toBeNull();
+    expect(gtmScripts()).toBe(1);
+    expect(names()).toEqual([]);
+    expect(paths()).toEqual(['/simulate/result']);
+  });
+  it('거부하면 다시 열어도 묻지 않고, 설정에서 켜고 끌 수 있다', async () => {
+    const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
+    const first = renderApp('/');
+    await first.user.click(button('거부'));
+    first.unmount();
+    const { user } = renderApp('/');
+    expect(screen.queryByText(CONSENT_TEXT)).toBeNull();
+    await user.click(button(/시연/));
+    const sw = screen.getByRole('switch', { name: '이용 기록 모으기' });
+    expect(screen.getByText(DATA_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(/어디로도 보내지/)).toBeNull();
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    await user.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(gtmScripts()).toBe(1);
+    expect(reload).not.toHaveBeenCalled();
+    const stock = getInventory();
+    await user.click(sw);
+    expect(getConsent()).toBe('denied');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(getInventory()).toEqual(stock);
+  });
+});
+
+describe('서비스 이벤트 (REQ-148)', () => {
+  beforeEach(grant);
+
+  it('계산하고 가입하며 추가: 순서대로 한 번씩', async () => {
+    const user = await toResult();
+    await user.click(button('샀어요'));
+    await user.click(button('가입하고 추가하기'));
+    expect(sentOnly()).toEqual([
+      { event: 'simulation_submit', submit_source: 'cta', ...onion },
+      { event: 'simulation_complete', result_type: 'initial', ...onion },
+      { event: 'decision_start', choice: 'buy', ...onion },
+      { event: 'decision_complete', choice: 'buy', ...onion },
+      { event: 'inventory_add', add_source: 'result', item_count: 1, ...onion },
+      { event: 'sign_up', method: 'demo', sign_up_source: 'result' },
+    ]);
+    expect(JSON.stringify(window.dataLayer)).not.toMatch(/양파|onion|1000|1kg/);
+    expect(paths()).toEqual(['/simulate', '/simulate/analyzing', '/simulate/result', '/']);
+  });
+
+  it('가입자는 sign_up이 없고, 고친 양으로 구간을 정한다', async () => {
+    setMember({ joinedAt: TODAY });
+    const user = await toResult();
+    await user.click(button('샀어요'));
+    await user.clear(screen.getByLabelText('양 (g)'));
+    await user.type(screen.getByLabelText('양 (g)'), '300');
+    await user.click(button('추가하기'));
+    expect(sentOnly().slice(-2)).toEqual([
+      { event: 'decision_complete', choice: 'buy', ...onion },
+      { event: 'inventory_add', add_source: 'result', item_count: 1, ingredient_category: 'vegetable', quantity_range: 'small' },
+    ]);
+  });
+
+  it('추가 안 함은 결정만, 닫기와 취소는 종류를 나눈다', async () => {
+    const user = await toResult();
+    await user.click(button('안 살게요'));
+    await user.click(button('취소'));
+    await user.click(button('안 살게요'));
+    await user.keyboard('{Escape}');
+    await user.click(button('샀어요'));
+    await user.click(button('닫기'));
+    expect(sentOnly().filter((e) => e.event === 'decision_cancel')).toEqual([
+      { event: 'decision_cancel', choice: 'skip', cancel_type: 'cancel_button' },
+      { event: 'decision_cancel', choice: 'skip', cancel_type: 'close' },
+      { event: 'decision_cancel', choice: 'buy', cancel_type: 'close' },
+    ]);
+    expect(names()).not.toContain('decision_complete');
+    await user.click(button('샀어요'));
+    await user.click(button('추가 안 할게요'));
+    expect(names().slice(-2)).toEqual(['decision_start', 'decision_complete']);
+  });
+
+  it('안 사기로 결정', async () => {
+    const user = await toResult();
+    await user.click(button('안 살게요'));
+    await user.click(button('네, 안 살게요'));
+    expect(names().slice(-2)).toEqual(['decision_start', 'decision_complete']);
+    expect(sentOnly().at(-1)).toMatchObject({ choice: 'skip' });
+  });
+
+  it('저장 실패: 미가입자는 셋 다, 가입자는 추가만 보내지 않는다', async () => {
+    const fail = () => {
+      const set = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+        if (/member|inventory/.test(k)) throw new Error('quota');
+        set.call(this, k, v);
+      });
+    };
+    const user = await toResult();
+    fail();
+    await user.click(button('샀어요'));
+    await user.click(button('가입하고 추가하기'));
+    expect(names().at(-1)).toBe('decision_start');
+    vi.restoreAllMocks();
+    act(() => { setMember({ joinedAt: TODAY }); });
+    fail();
+    await user.click(button('추가하기'));
+    expect(names().slice(-2)).toEqual(['decision_start', 'decision_complete']);
+  });
+
+  it('다시 계산: 기준 수정과 질문 칩', async () => {
+    const user = await toResult();
+    await user.click(button('수정'));
+    await user.click(button('저장하고 다시 계산'));
+    expect(sentOnly().slice(2)).toEqual([
+      { event: 'simulation_recalculate', recalc_type: 'basis_edit', ...onion },
+      { event: 'simulation_complete', result_type: 'recalculated', ...onion },
+    ]);
+    await user.click(button('냉동하면 얼마나 가요?'));
+    await wait();
+    expect(sentOnly().slice(4)).toEqual([
+      { event: 'simulation_recalculate', recalc_type: 'question_chip', ...onion },
+      { event: 'simulation_complete', result_type: 'recalculated', ...onion },
+    ]);
+  });
+
+  it('입력 화면: 노출 · 입력 시작 1회 · 질문 칩 제출', async () => {
+    stubObserver();
+    const { user } = renderApp('/simulate');
+    await wait(1100);
+    await user.type(screen.getByRole('combobox', { name: '재료' }), '양파');
+    await user.click(button('1망 · 3,980원'));
+    await user.click(button('냉동하면 얼마나 가요?'));
+    expect(sentOnly()).toEqual([
+      { event: 'simulator_view', view_location: 'app' },
+      { event: 'form_start', form_id: 'purchase_form' },
+      { event: 'simulation_submit', submit_source: 'question_chip', ...onion },
+    ]);
+  });
+
+  it('사전에 없는 재료와 재시도: 이름을 보내지 않는다', async () => {
+    setDemo({ failureEnabled: true, failureType: 'timeout' });
+    const user = await toResult({ name: '두리안', ingredientId: null, quantity: '2', unit: '개' });
+    await user.click(button('다시 시도'));
+    const unknown = { ingredient_category: 'unknown', quantity_range: 'unknown' };
+    expect(sentOnly()).toEqual([
+      { event: 'simulation_submit', submit_source: 'cta', ...unknown },
+      { event: 'simulation_submit', submit_source: 'retry', ...unknown },
+    ]);
+    expect(JSON.stringify(window.dataLayer)).not.toContain('두리안');
+  });
+
+  it('StrictMode에서도 결과와 화면은 한 번씩', async () => {
+    draft();
+    render(<StrictMode><MemoryRouter initialEntries={['/simulate']}><AppRoutes /></MemoryRouter></StrictMode>);
+    act(() => { button('분석하기').click(); });
+    await wait();
+    expect(names()).toEqual(['simulation_submit', 'simulation_complete']);
+    expect(paths()).toEqual(['/simulate', '/simulate/analyzing', '/simulate/result']);
+  });
+});
+
+describe('냉장고와 가입 (REQ-148 · REQ-150)', () => {
+  beforeEach(grant);
+  it('직접 담기: 두 재료를 한 번에, 미가입자는 가입까지', async () => {
+    const { user } = renderApp('/fridge/add');
+    for (const n of ['양파', '돼지고기 앞다리살']) {
+      await user.type(screen.getByRole('combobox'), n);
+      await user.click(screen.getAllByRole('option')[0]);
+    }
+    await user.click(button(/냉장고에 담기 \(/));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '가입하고 담기' }));
+    expect(sentOnly()).toEqual([
+      { event: 'inventory_add', add_source: 'register', item_count: 2, ingredient_category: 'multiple', quantity_range: 'multiple' },
+      { event: 'sign_up', method: 'demo', sign_up_source: 'register' },
+    ]);
+  });
+  it('모드를 바꾸며 가입', async () => {
+    const { user } = renderApp('/');
+    await user.click(button(/시연/));
+    await user.click(button('내 냉장고로 쓰기'));
+    await user.click(button('가입하고 빈 냉장고로 시작'));
+    expect(sentOnly()).toEqual([{ event: 'sign_up', method: 'demo', sign_up_source: 'mode_switch' }]);
+  });
+  it('시연 재고 상세의 주소에 재고 ID가 없다', () => {
+    renderApp('/fridge/seed-egg');
+    expect(paths()).toEqual(['/fridge/detail']);
+    expect(JSON.stringify(window.dataLayer)).not.toContain('seed-egg');
+  });
+});

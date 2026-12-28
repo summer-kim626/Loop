@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { track } from '../analytics/events';
+import { lotsParams } from '../analytics/ingredient';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
 import { Header } from '../components/Header';
@@ -82,12 +84,16 @@ export function Register() {
       setInventory(before);
       return;
     }
+    track('inventory_add', { add_source: 'register', ...lotsParams(lots) });
     finish(lots.length);
   };
 
   const joinAndSave = () => {
     const lots = toLots(draft, () => newId('lot'));
-    if (lots && joinAndAdd(lots)) finish(lots.length);
+    if (!lots || !joinAndAdd(lots)) return;
+    track('inventory_add', { add_source: 'register', ...lotsParams(lots) });
+    track('sign_up', { method: 'demo', sign_up_source: 'register' });
+    finish(lots.length);
   };
 
   const finish = (n: number) => {
