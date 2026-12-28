@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { enterPage } from './analytics/events';
-import { ConsentBanner } from './components/ConsentBanner';
 import { TabBar } from './components/TabBar';
 import { ToastProvider } from './components/Toast';
 import { StorageErrorNotice } from './components/StorageErrorNotice';
@@ -40,7 +39,6 @@ export function AppRoutes() {
       <div className="app">
         <TabBar />
         <div className="app-frame">
-          <ConsentBanner />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/simulate" element={<KeyedInput />} />

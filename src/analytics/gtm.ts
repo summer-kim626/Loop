@@ -19,7 +19,7 @@ export function pushData(data: Record<string, unknown>): void {
 }
 
 /**
- * 동의한 뒤에만 부른다. 이미 불러왔으면 다시 불러오지 않는다.
+ * 수집이 켜져 있을 때만 부른다. 이미 불러왔으면 다시 불러오지 않는다.
  * GA4가 실제 주소(재고 ID 포함) 대신 쓰도록 정리한 주소를 먼저 넣는다 (REQ-150).
  */
 export function loadGtm(pageLocation: string): void {

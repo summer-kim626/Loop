@@ -1,4 +1,4 @@
-import { getConsent } from './consent';
+import { isCollecting } from './consent';
 import { pushData } from './gtm';
 import { cleanLocation, cleanPath } from './pages';
 
@@ -56,7 +56,7 @@ function isAllowed(name: string, params: Record<string, unknown>): boolean {
 /** 이벤트를 보내는 유일한 길 (design D1). 실패해도 화면 동작에 영향을 주지 않는다 */
 export function track<E extends EventName>(name: E, params: EventParams<E>): void {
   try {
-    if (getConsent() !== 'granted' || !isAllowed(name, params)) return;
+    if (!isCollecting() || !isAllowed(name, params)) return;
     // GTM은 이전 값을 기억하므로 쓰지 않는 값은 비운다
     pushData({ event: name, ...EMPTY, ...params });
   } catch { /* noop */ }
@@ -64,7 +64,7 @@ export function track<E extends EventName>(name: E, params: EventParams<E>): voi
 
 let currentPath: string | null = null;
 
-/** 지금 화면을 기록하고, 동의한 상태면 page_view를 보낸다 (REQ-150) */
+/** 지금 화면을 기록하고, 수집이 켜져 있으면 page_view를 보낸다 (REQ-150) */
 export function enterPage(pathname: string): void {
   currentPath = pathname;
   sendPageView();
@@ -72,13 +72,13 @@ export function enterPage(pathname: string): void {
 
 export function sendPageView(): void {
   try {
-    if (currentPath === null || getConsent() !== 'granted' || cleanPath(currentPath) === null) return;
+    if (currentPath === null || !isCollecting() || cleanPath(currentPath) === null) return;
     pushData({ event: 'page_view', ...EMPTY, page_location: cleanLocation(currentPath) });
   } catch { /* noop */ }
 }
 
 const seenResults = new Set<string>();
-/** 결과 하나에 한 번만 true. 동의하기 전에 본 결과도 본 것으로 친다 (REQ-146 · REQ-148) */
+/** 결과 하나에 한 번만 true. 수집을 끈 동안 본 결과도 본 것으로 친다 (REQ-148) */
 export function isFirstView(resultId: string): boolean {
   if (seenResults.has(resultId)) return false;
   seenResults.add(resultId);

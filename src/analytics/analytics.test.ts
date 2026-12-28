@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INGREDIENTS } from '../data/ingredients';
 import { clearAll } from '../lib/storage';
 import { buildBackup } from '../services/backup';
-import { deny, gtmScripts, grant, resetAnalytics, sent, stubObserver } from '../test/analytics';
+import { beusableScripts, deny, gtmScripts, grant, resetAnalytics, sent, stubObserver } from '../test/analytics';
 import { agree, initAnalytics, page, refuse } from '.';
-import { CONSENT_KEY, getConsent, setConsent } from './consent';
+import { loadBeusable } from './beusable';
+import { CONSENT_KEY, getConsent, isCollecting, setConsent } from './consent';
 import { enterPage, isFirstView, track } from './events';
 import { GA_ID, loadGtm } from './gtm';
 import { inputParams, lotsParams } from './ingredient';
@@ -17,12 +18,13 @@ const disabled = () => (window as unknown as Record<string, unknown>)[`ga-disabl
 beforeEach(resetAnalytics);
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); resetAnalytics(); });
 
-describe('동의 저장 (REQ-145 · REQ-147)', () => {
-  it('처음과 형식 오류는 고르지 않은 상태', () => {
-    expect(getConsent()).toBeNull();
+describe('수집 설정 저장 (REQ-146 · REQ-147)', () => {
+  it('처음과 형식 오류는 수집하는 상태', () => {
+    expect(isCollecting()).toBe(true);
     for (const v of ['{', '"granted"', '{"choice":"yes"}']) {
       localStorage.setItem(CONSENT_KEY, v);
       expect(getConsent()).toBeNull();
+      expect(isCollecting()).toBe(true);
     }
   });
   it('처음 상태로 되돌려도 남고, 백업에는 없다', () => {
@@ -31,49 +33,58 @@ describe('동의 저장 (REQ-145 · REQ-147)', () => {
     expect(getConsent()).toBe('denied');
     expect(JSON.stringify(buildBackup())).not.toMatch(/consent|denied/);
   });
-  it('저장할 수 없으면 이번 페이지에만 적용하고 이전 동의를 남기지 않는다', () => {
+  it('저장할 수 없으면 이번 페이지에만 적용하고 false를 돌려준다', () => {
     grant();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
-    setConsent('denied');
-    expect(getConsent()).toBe('denied');
+    expect(setConsent('denied')).toBe(false);
+    expect(isCollecting()).toBe(false);
     resetAnalytics();
     expect(getConsent()).toBeNull();
   });
 });
 
-describe('동의 전 수집 차단 (REQ-142 · REQ-146)', () => {
-  it('HTML에 GTM 코드가 없다', () => {
+describe('기본 수집 (REQ-142 · REQ-146 · REQ-152)', () => {
+  it('HTML에 GTM · Beusable 코드가 없다. 끈 사람에게 불러오지 않기 위해서다', () => {
     for (const f of ['index.html', 'landing.html']) {
-      expect(readFileSync(resolve(__dirname, '../..', f), 'utf8')).not.toMatch(/googletagmanager|dataLayer/);
+      expect(readFileSync(resolve(__dirname, '../..', f), 'utf8')).not.toMatch(/googletagmanager|dataLayer|beusable\.net/);
     }
   });
-  it.each([['고르지 않음', () => {}], ['거부', deny]])('%s: GTM도 이벤트도 없다', (_, set) => {
+  it.each([['처음 열 때', () => {}], ['이전에 동의', grant]])('%s: 묻지 않고 한 번씩 불러온다', (_, set) => {
     set();
     initAnalytics();
-    enterPage('/');
-    track('cta_click', { cta_id: 'hero' });
-    expect(gtmScripts()).toBe(0);
-    expect(window.dataLayer).toBeUndefined();
-  });
-  it('동의하면 그때부터: GTM 1회, 지금 화면의 page_view만', () => {
-    initAnalytics();
     enterPage('/simulate');
-    track('form_start', { form_id: 'purchase_form' });
-    agree();
     loadGtm('x');
+    loadBeusable('x');
     expect(gtmScripts()).toBe(1);
+    expect(beusableScripts()).toHaveLength(1);
+    expect(document.body.querySelector('#loop-beusable')).not.toBeNull();
     expect(sent()).toEqual([{ event: 'page_view', page_location: `${location.origin}/simulate` }]);
     // 정리한 주소가 GTM 시작보다 먼저 들어간다
     expect(Object.keys(window.dataLayer![0])).toEqual(['page_location']);
   });
-  it('동의한 상태로 열면 바로 불러온다', () => {
-    grant();
+  it('껐거나 이전에 거부: 스크립트도 이벤트도 없다', () => {
+    deny();
     initAnalytics();
-    expect(gtmScripts()).toBe(1);
+    enterPage('/');
+    track('cta_click', { cta_id: 'hero' });
+    expect(gtmScripts()).toBe(0);
+    expect(beusableScripts()).toEqual([]);
+    expect(window.dataLayer).toBeUndefined();
+  });
+  it('Beusable에 재고 ID를 뺀 주소를 넘긴다', () => {
+    window.history.replaceState(null, '', '/fridge/seed-egg');
+    initAnalytics();
+    window.history.replaceState(null, '', '/');
+    expect(beusableScripts()).toEqual([`https://rum.beusable.net/load/b261228e161011u709?url=${encodeURIComponent(`${location.origin}/fridge/detail`)}`]);
+  });
+  it('처음 받은 스크립트가 수집 스크립트를 이어서 붙일 수 있다', () => {
+    initAnalytics();
+    window.__beusablerumclient__!.load('//rum.beusable.net/script/x');
+    expect(beusableScripts()).toHaveLength(2);
   });
 });
 
-describe('철회 (REQ-147)', () => {
+describe('끄기 (REQ-147)', () => {
   it('저장 → 전송 중지 → 쿠키 삭제 → 새로고침', () => {
     const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
     document.cookie = '_ga=GA1.1.1.1; path=/';
@@ -96,12 +107,28 @@ describe('철회 (REQ-147)', () => {
     track('cta_click', { cta_id: 'hero' });
     expect(sent().map((e) => e.event)).toEqual(['page_view']);
   });
-  it('처음부터 거부하면 새로고침하지 않는다', () => {
+  it('다시 켜면 새로고침 없이 시작한다', () => {
     const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
-    refuse();
+    deny();
+    initAnalytics();
+    enterPage('/');
+    agree();
+    expect(gtmScripts()).toBe(1);
+    expect(beusableScripts()).toHaveLength(1);
+    expect(sent().map((e) => e.event)).toEqual(['page_view']);
     expect(reload).not.toHaveBeenCalled();
   });
-  it('다른 탭에서 거부하면 이 탭도 멈추고 새로고침한다', () => {
+  it('저장하지 못하면 새로고침하지 않고 이 페이지에서 멈춘다', () => {
+    const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
+    initAnalytics();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    expect(refuse()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(disabled()).toBe(true);
+    track('cta_click', { cta_id: 'hero' });
+    expect(sent()).toEqual([]);
+  });
+  it('다른 탭에서 끄면 이 탭도 멈추고 새로고침한다', () => {
     const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
     grant();
     initAnalytics();

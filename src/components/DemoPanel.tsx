@@ -1,9 +1,9 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DATA_TEXT, agree, refuse } from '../analytics';
+import { DATA_TEXT, NOT_SAVED_TEXT, agree, refuse } from '../analytics';
+import { isCollecting, subscribeConsent } from '../analytics/consent';
 import { track } from '../analytics/events';
 import { BottomSheet } from './BottomSheet';
-import { useConsent } from './ConsentBanner';
 import { JOIN_TEXT } from './JoinNotice';
 import { ScenarioPicker } from './ScenarioPicker';
 import { useToast } from './Toast';
@@ -33,7 +33,7 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   const real = mode === 'real';
   const member = useStored(isMember);
   const joinLabel = (label: string) => (member ? label : `가입하고 ${label}`);
-  const collecting = useConsent() === 'granted';
+  const collecting = useSyncExternalStore(subscribeConsent, isCollecting);
   const navigate = useNavigate();
   const toast = useToast();
   const [pending, setPending] = useState<ScenarioId | null>(null);
@@ -209,9 +209,9 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
           <p className="field-hint" style={{ margin: 0 }}>{PERSIST_TEXT[meta.persist]}</p>
         )}
         <div className="toggle">
-          <span className="field-label" id="consent-label">이용 기록 모으기</span>
+          <span className="field-label" id="consent-label">이용 기록 수집</span>
           <button type="button" role="switch" className="switch" aria-checked={collecting} aria-labelledby="consent-label"
-            onClick={collecting ? refuse : agree} />
+            onClick={() => { if (!collecting) agree(); else if (!refuse()) toast(NOT_SAVED_TEXT); }} />
         </div>
         <p className="field-hint" style={{ margin: 0 }}>{DATA_TEXT}</p>
       </section>

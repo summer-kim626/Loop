@@ -92,19 +92,6 @@
 
     .deco { position: absolute; pointer-events: none; user-select: none; z-index: 0; }
 
-    /* ---------- 수집 동의 배너 (REQ-145) ---------- */
-    .consent {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px;
-      padding: 12px 20px; background: var(--cream-card); color: var(--text); font-size: 15px; line-height: 1.5;
-    }
-    .consent p { margin: 0; flex: 0 1 auto; }
-    .consent div { display: flex; gap: 8px; }
-    .consent button {
-      min-width: 88px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--cta);
-      background: transparent; color: var(--cta); font: inherit; font-weight: 700; cursor: pointer;
-    }
-    .consent button:focus-visible { outline: 3px solid var(--cta); outline-offset: 2px; }
-
     /* ---------- 1. Hero ---------- */
     .hero { padding: 36px 0 0; }
     .hero .wrap { display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: end; gap: 24px; z-index: 1; }
@@ -435,7 +422,7 @@
             <span class="divider" aria-hidden="true"></span>
             <div>
               <h3>내 기록은 내 기기에</h3>
-              <p>계산은 가입 없이 할 수 있어요. 재고와 소비 기록은 이 기기에 저장돼요. 동의하면 이용 기록을 서비스 개선과 광고 측정에 써요.</p>
+              <p>계산은 가입 없이 할 수 있어요. 재고와 소비 기록은 이 기기에 저장돼요. 이용 기록은 서비스 개선과 광고 측정에 쓰고, 앱 설정에서 끌 수 있어요.</p>
             </div>
           </div>
         </div>

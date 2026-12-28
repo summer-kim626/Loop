@@ -13,9 +13,11 @@ export const sentOnly = () => sent().filter((d) => d.event !== 'page_view');
 export const names = () => sentOnly().map((d) => d.event);
 export const gtmScripts = () => document.querySelectorAll('script[src*="googletagmanager"]').length;
 
+export const beusableScripts = () => [...document.querySelectorAll<HTMLScriptElement>('script[src*="beusable"]')].map((s) => s.src);
+
 export function resetAnalytics(): void {
   delete window.dataLayer;
-  document.querySelectorAll('script[src*="googletagmanager"]').forEach((s) => s.remove());
+  document.querySelectorAll('script[src*="googletagmanager"], script[src*="beusable"]').forEach((s) => s.remove());
   resetConsentMemory();
 }
 

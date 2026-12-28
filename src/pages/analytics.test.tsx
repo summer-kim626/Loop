@@ -3,14 +3,13 @@ import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
-import { CONSENT_TEXT, DATA_TEXT, page } from '../analytics';
+import { DATA_TEXT, NOT_SAVED_TEXT, page } from '../analytics';
 import { getConsent } from '../analytics/consent';
 import { setNow } from '../lib/clock';
 import { clearAll, getInventory, setDemo, setMember } from '../lib/storage';
 import { TIMEOUT_MS } from '../services/analyze';
-import { getDecisions } from '../services/decisions';
 import { EMPTY_DRAFT, saveDraft } from '../services/draft';
-import { gtmScripts, grant, names, resetAnalytics, sent, sentOnly, stubObserver } from '../test/analytics';
+import { deny, gtmScripts, grant, names, resetAnalytics, sent, sentOnly, stubObserver } from '../test/analytics';
 import { TODAY } from '../test/fixtures';
 import { renderApp } from '../test/render';
 
@@ -30,44 +29,48 @@ async function toResult(patch = {}) {
 }
 const paths = () => sent().filter((e) => e.event === 'page_view').map((e) => new URL(e.page_location as string).pathname);
 
-describe('동의 배너와 설정 (REQ-145 ~ REQ-147)', () => {
-  it('고르지 않아도 결정까지 할 수 있고 아무것도 보내지 않는다', async () => {
-    const user = await toResult();
-    expect(screen.getByText(CONSENT_TEXT)).toBeInTheDocument();
-    await user.click(button('안 살게요'));
-    await user.click(button('네, 안 살게요'));
-    expect(getDecisions()).toHaveLength(1);
+describe('기본 수집과 설정 (REQ-146 · REQ-147)', () => {
+  const openSwitch = async () => {
+    const { user } = renderApp('/');
+    await user.click(button(/시연/));
+    return { user, sw: screen.getByRole('switch', { name: '이용 기록 수집' }) };
+  };
+  it('묻지 않고 처음부터 보낸다', async () => {
+    await toResult();
+    expect(screen.queryByRole('button', { name: '동의' })).toBeNull();
+    expect(names()).toEqual(['simulation_submit', 'simulation_complete']);
+  });
+  it('이전에 거부했으면 꺼져 있고 보내지 않는다', async () => {
+    deny();
+    const { sw } = await openSwitch();
+    expect(sw).toHaveAttribute('aria-checked', 'false');
     expect(window.dataLayer).toBeUndefined();
   });
-  it('동의하면 배너가 사라지고, 동의 전에 본 결과는 보내지 않는다', async () => {
-    const user = await toResult();
-    await user.click(button('동의'));
-    expect(screen.queryByText(CONSENT_TEXT)).toBeNull();
-    expect(gtmScripts()).toBe(1);
-    expect(names()).toEqual([]);
-    expect(paths()).toEqual(['/simulate/result']);
-  });
-  it('거부하면 다시 열어도 묻지 않고, 설정에서 켜고 끌 수 있다', async () => {
+  it('기본값은 켜짐이고, 설정에서 끄고 켤 수 있다', async () => {
     const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
-    const first = renderApp('/');
-    await first.user.click(button('거부'));
-    first.unmount();
-    const { user } = renderApp('/');
-    expect(screen.queryByText(CONSENT_TEXT)).toBeNull();
-    await user.click(button(/시연/));
-    const sw = screen.getByRole('switch', { name: '이용 기록 모으기' });
+    const { user, sw } = await openSwitch();
     expect(screen.getByText(DATA_TEXT)).toBeInTheDocument();
-    expect(screen.queryByText(/어디로도 보내지/)).toBeNull();
-    expect(sw).toHaveAttribute('aria-checked', 'false');
-    await user.click(sw);
+    expect(screen.queryByText(/어디로도 보내지|동의하면/)).toBeNull();
     expect(sw).toHaveAttribute('aria-checked', 'true');
-    expect(gtmScripts()).toBe(1);
-    expect(reload).not.toHaveBeenCalled();
     const stock = getInventory();
     await user.click(sw);
     expect(getConsent()).toBe('denied');
+    expect(sw).toHaveAttribute('aria-checked', 'false');
     expect(reload).toHaveBeenCalledTimes(1);
     expect(getInventory()).toEqual(stock);
+    await user.click(sw);
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(gtmScripts()).toBe(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('끈 상태를 저장하지 못하면 알리고 새로고침하지 않는다', async () => {
+    const reload = vi.spyOn(page, 'reload').mockImplementation(() => {});
+    const { user, sw } = await openSwitch();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    await user.click(sw);
+    expect(screen.getByText(NOT_SAVED_TEXT)).toBeInTheDocument();
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 
