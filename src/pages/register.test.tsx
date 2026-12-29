@@ -176,6 +176,7 @@ describe('냉장고에 담기 · 나가기 · 저장 실패 (REQ-126 · REQ-127)
     expect(inv.find((l) => l.ingredientId === 'milk')).toMatchObject({ quantityBase: 1000, displayLabel: '1L', purchasedAt: T, expiryUserSet: false });
     expect(getLogs()).toEqual(logsBefore);
     expect(loadRegisterDraft(T).items).toEqual([]);
+    expect(document.querySelector('.badge-new')).toBeNull(); // 직접 등록에는 New 없음 (REQ-173)
   });
 
   it('작성 중 목록은 다른 화면에 다녀와도 남는다', async () => {

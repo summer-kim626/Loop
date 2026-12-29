@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { LotCard } from '../components/LotCard';
@@ -7,6 +7,7 @@ import { COMING_SOON, useToast } from '../components/Toast';
 import { filterCounts, freshKinds, matchesFilter, sortedLots, type InventoryFilter } from '../domain/inventory';
 import { today } from '../lib/clock';
 import { getInventory, isMember, useStored } from '../lib/storage';
+import { session } from '../services/session';
 
 const FILTERS: { id: InventoryFilter; label: string; empty: string }[] = [
   { id: 'all', label: '전체', empty: '' },
@@ -14,15 +15,19 @@ const FILTERS: { id: InventoryFilter; label: string; empty: string }[] = [
   { id: 'expired', label: '기한 지남', empty: '기한이 지난 재료가 없어요' },
 ];
 
-/** 냉장고 재고 목록 (REQ-090 · REQ-091 · REQ-170) */
+/** 냉장고 재고 목록 (REQ-090 · REQ-091 · REQ-170 · REQ-173) */
 export function Fridge() {
   const navigate = useNavigate();
   const toast = useToast();
   const member = useStored(isMember);
   const inventory = useStored(getInventory);
   const [filter, setFilter] = useState<InventoryFilter>('all');
+  // 결과 화면에서 방금 추가한 구매 건: 이 화면에 있는 동안만 맨 앞에 두고 New를 붙인다 (REQ-173)
+  const [newLotId] = useState(session.newLotId);
+  useEffect(() => { session.newLotId = null; }, []);
   const t = today();
-  const rows = sortedLots(inventory, t);
+  const sorted = sortedLots(inventory, t);
+  const rows = [...sorted.filter((r) => r.lot.id === newLotId), ...sorted.filter((r) => r.lot.id !== newLotId)];
   const counts = filterCounts(rows);
   const visible = rows.filter((r) => matchesFilter(r.badge.dday, filter));
   const current = FILTERS.find((f) => f.id === filter)!;
@@ -72,7 +77,7 @@ export function Fridge() {
               <div className="card"><p className="empty">{current.empty}</p></div>
             ) : (
               <ul className="lot-grid" aria-label="재고 목록">
-                {visible.map(({ lot, badge }) => <li key={lot.id}><LotCard lot={lot} badge={badge} today={t} /></li>)}
+                {visible.map(({ lot, badge }) => <li key={lot.id}><LotCard lot={lot} badge={badge} today={t} isNew={lot.id === newLotId} /></li>)}
               </ul>
             )}
           </>

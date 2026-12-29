@@ -159,6 +159,8 @@ describe('결과 화면의 냉장고 추가 질문 (REQ-046 · REQ-042)', () => 
     expect(getInventory().at(-1)).toMatchObject({ ingredientId: 'onion', quantityBase: 1000 });
     expect(getDecisions().map((d) => d.choice)).toEqual(['skip', 'buy']);
     expect(screen.getByText('로그인하고 냉장고에 추가했어요')).toBeInTheDocument();
+    const first = within(screen.getByRole('list', { name: '재고 목록' })).getAllByRole('listitem')[0];
+    expect(first).toHaveTextContent(/^양파 New/);
     expect(session.shown).toBeNull();
   });
   it('추가 안 할게요: 양이 0이어도 샀어요만 기록, 재고 · 로그인은 그대로', async () => {

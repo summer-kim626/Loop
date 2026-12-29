@@ -26,4 +26,6 @@ export const session: {
   lastInput: SimulationInput | null;
   /** 실패한 요청의 kind. 재시도에 이어 쓴다 */
   lastKind?: ResultType;
-} = { pending: null, shown: null, error: null, lastInput: null };
+  /** 결과 화면에서 방금 추가한 구매 건. 냉장고 화면이 한 번 읽고 지운다 (REQ-173) */
+  newLotId: string | null;
+} = { pending: null, shown: null, error: null, lastInput: null, newLotId: null };

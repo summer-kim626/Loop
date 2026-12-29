@@ -535,7 +535,7 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByRole('button', { name: '분석하기' })).toBeInTheDocument();
     act(() => setDecisions([])); // 저장 실패 때 메모리에 남은 기록이 다음 테스트로 넘어가지 않게 비운다
   });
-  it('로그인 상태: 샀어요 → 추가하기 → 재고 추가 · 홈 이동 / 닫기는 변화 없음', async () => {
+  it('로그인 상태: 샀어요 → 추가하기 → 재고 추가 · 냉장고 이동 / 닫기는 변화 없음', async () => {
     fillScenario('onion');
     const before = getInventory().length;
     const { user } = renderApp('/simulate');
@@ -551,7 +551,7 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     const added = getInventory().find((l) => l.ingredientId === 'onion')!;
     expect(added.quantityBase).toBe(1000);
     expect(added.expiresAt).toBe('2027-01-04');
-    expect(screen.getByRole('heading', { name: '냉장고 재고' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
     expect(localStorage.getItem(KEYS.draft)).toBeNull();
   });
 });
@@ -738,6 +738,25 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
   });
   it('개수는 소수 첫째 자리까지, 무게는 정수로 (REQ-062 · REQ-136)', () => {
     expect([formatBase(0.5, 'ea'), formatBase(18, 'ea'), formatBase(166.4, 'g'), formatBase(1000, 'g')]).toEqual(['0.5개', '18개', '166g', '1kg']);
+  });
+  it('추가하면 냉장고로: 새 구매 건만 맨 앞에 New, 필터와 나갔다 오기 (REQ-046 · REQ-173)', async () => {
+    const { user } = await openOnion(() => setInventory([lot('egg', 18, 5), lot('onion', 300, 9), lot('tofu', 1, 1)]));
+    await user.click(screen.getByRole('button', { name: '샀어요' }));
+    await user.click(screen.getByRole('button', { name: '추가하기' }));
+    expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+    expect(screen.getByText('냉장고에 추가했어요')).toBeInTheDocument();
+    const names = () => within(screen.getByRole('list', { name: '재고 목록' })).getAllByRole('listitem')
+      .map((li) => li.querySelector('b')!.textContent + (li.querySelector('.badge-new') ? ' New' : ''));
+    expect(names()).toEqual(['양파 New', '두부', '계란', '양파']);
+    await user.click(screen.getByRole('button', { name: /^기한 임박/ }));
+    expect(names()).toEqual(['두부']);
+    await user.click(screen.getByRole('button', { name: /^전체/ }));
+    expect(names()[0]).toBe('양파 New');
+    const nav = within(screen.getByRole('navigation', { name: '주 메뉴' }));
+    await user.click(nav.getByRole('button', { name: '홈' }));
+    expect(document.querySelector('.badge-new')).toBeNull();
+    await user.click(nav.getByRole('button', { name: '냉장고' }));
+    expect(names()).toEqual(['두부', '계란', '양파', '양파']);
   });
   it('결과 레시피가 없으면 안내만 보인다 (REQ-062)', async () => {
     const { section } = await openOnion(() => setProfile(profile({ allergies: ['양파'] })));

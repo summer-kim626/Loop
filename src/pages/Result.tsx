@@ -97,15 +97,18 @@ export function Result() {
     navigate('/simulate', { replace: true });
   };
 
-  /** 샀어요 확정: 추가 여부와 상관없이 기록하고 홈으로. 기록했다는 안내는 하지 않는다 (REQ-042 · REQ-046) */
-  const finishBuy = (message?: string, afterRecord?: () => void) => {
+  /** 샀어요 확정: 추가 여부와 상관없이 기록한다. 추가했으면 냉장고로, 아니면 안내 없이 홈으로 (REQ-042 · REQ-046) */
+  const finishBuy = (added?: { lotId: string; message: string; afterRecord?: () => void }) => {
     recordDecision(shown.resultId, r.ingredientId, 'buy');
     track('decision_complete', { choice: 'buy', ...what });
-    afterRecord?.();
+    added?.afterRecord?.();
     clearDraft();
     session.shown = null;
-    if (message) toast(message);
-    navigate('/', { replace: true });
+    if (added) {
+      session.newLotId = added.lotId;
+      toast(added.message);
+    }
+    navigate(added ? '/fridge' : '/', { replace: true });
   };
 
   const addToFridge = (q: number, expiresAt: string) => {
@@ -117,11 +120,15 @@ export function Result() {
     const first = isFirstLogin();
     if (member) {
       const saved = setInventory([...getInventory(), lot]);
-      finishBuy('냉장고에 추가했어요', saved ? added : undefined);
+      finishBuy({ lotId: lot.id, message: '냉장고에 추가했어요', afterRecord: saved ? added : undefined });
     } else if (signIn({ lots: [lot] })) {
-      finishBuy('로그인하고 냉장고에 추가했어요', () => {
-        added();
-        if (first) track('sign_up', { method: 'demo', sign_up_source: 'result' });
+      finishBuy({
+        lotId: lot.id,
+        message: '로그인하고 냉장고에 추가했어요',
+        afterRecord: () => {
+          added();
+          if (first) track('sign_up', { method: 'demo', sign_up_source: 'result' });
+        },
       });
     }
   };

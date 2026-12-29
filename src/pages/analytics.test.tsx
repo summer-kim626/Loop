@@ -91,7 +91,7 @@ describe('서비스 이벤트 (REQ-148)', () => {
       { event: 'sign_up', method: 'demo', sign_up_source: 'result' },
     ]);
     expect(JSON.stringify(window.dataLayer)).not.toMatch(/양파|onion|1000|1kg/);
-    expect(paths()).toEqual(['/simulate', '/simulate/analyzing', '/simulate/result', '/']);
+    expect(paths()).toEqual(['/simulate', '/simulate/analyzing', '/simulate/result', '/fridge']);
   });
 
   it('로그인 상태는 sign_up이 없고, 고친 양으로 구간을 정한다', async () => {

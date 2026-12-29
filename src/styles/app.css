@@ -366,6 +366,9 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 .chip-line { display: flex; gap: 8px; width: max-content; }
 .chip-line .chip { flex: none; }
 .lot-card-name { margin-top: 6px; font-size: 16px; overflow-wrap: anywhere; }
+.lot-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
+.lot-card-title .lot-card-name { margin-top: 0; }
+.badge-new { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--color-primary); color: var(--color-on-primary); font-size: 12px; font-weight: 700; }
 .lot-card-foot { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; }
 .ing-tile {
   flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);
