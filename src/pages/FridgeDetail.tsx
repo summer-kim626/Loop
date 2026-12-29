@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { BottomSheet } from '../components/BottomSheet';
 import { Header } from '../components/Header';
 import { IngredientIcon } from '../components/IngredientIcon';
@@ -10,6 +10,7 @@ import { expiryBadge } from '../domain/expiry';
 import { autoExpiry, freshnessLabel, isValidEdit, lotMeals, removeLot, updateLot } from '../domain/inventory';
 import { matchRecipes } from '../domain/recipes';
 import { today } from '../lib/clock';
+import { lotIdOf } from '../lib/detailPath';
 import { baseUnitLabel } from '../lib/format';
 import { eulReul } from '../lib/josa';
 import { getInventory, getLogs, getProfile, setInventory, useStored } from '../lib/storage';
@@ -22,9 +23,9 @@ function shortDate(date: string): string {
   return `${m}월 ${d}일`;
 }
 
-/** 재고 상세 (REQ-092 ~ REQ-095) */
+/** 재고 상세 (REQ-092 ~ REQ-095 · REQ-171) */
 export function FridgeDetail() {
-  const { lotId } = useParams();
+  const lotId = lotIdOf(useLocation().state);
   const navigate = useNavigate();
   const toast = useToast();
   const inventory = useStored(getInventory);
@@ -36,6 +37,8 @@ export function FridgeDetail() {
   const ing = lot ? getIngredient(lot.ingredientId) : undefined;
   const t = today();
 
+  // 주소만으로 들어와 어떤 재고인지 모른다
+  if (lotId === null) return <Navigate to="/fridge" replace />;
   if (!lot || !ing) {
     return (
       <>
@@ -43,7 +46,7 @@ export function FridgeDetail() {
         <main className="page">
           <div className="card empty-state">
             <p className="empty-title">재료를 찾을 수 없어요</p>
-            <p className="muted small">이미 냉장고에서 뺐거나 주소가 잘못됐어요.</p>
+            <p className="muted small">이미 냉장고에서 뺀 재료예요.</p>
             <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/fridge')}>
               냉장고로 돌아가기
             </button>

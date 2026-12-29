@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { enterPage } from './analytics/events';
+import { DETAIL_PATH } from './lib/detailPath';
 import { TabBar } from './components/TabBar';
 import { ToastProvider } from './components/Toast';
 import { StorageErrorNotice } from './components/StorageErrorNotice';
@@ -48,9 +49,9 @@ export function AppRoutes() {
             <Route path="/simulate/result" element={<Result />} />
             <Route path="/simulate/error" element={<ErrorPage />} />
             <Route path="/fridge" element={<Fridge />} />
-            {/* /fridge/add 는 :lotId 보다 먼저 (inventory-registration design D1) */}
             <Route path="/fridge/add" element={<Register />} />
-            <Route path="/fridge/:lotId" element={<FridgeDetail />} />
+            <Route path={DETAIL_PATH} element={<FridgeDetail />} />
+            <Route path="/fridge/*" element={<Navigate to="/fridge" replace />} />
             <Route path="/recipes" element={<Recipes />} />
             <Route path="/my" element={<My />} />
             <Route path="*" element={<Navigate to="/" replace />} />

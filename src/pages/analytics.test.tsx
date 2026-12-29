@@ -11,7 +11,7 @@ import { TIMEOUT_MS } from '../services/analyze';
 import { EMPTY_DRAFT, saveDraft } from '../services/draft';
 import { deny, gtmScripts, grant, names, resetAnalytics, sent, sentOnly, stubObserver } from '../test/analytics';
 import { TODAY } from '../test/fixtures';
-import { login, renderApp } from '../test/render';
+import { login, renderApp, renderDetail } from '../test/render';
 
 beforeEach(() => { resetAnalytics(); vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); act(() => clearAll()); vi.useRealTimers(); setNow(null); resetAnalytics(); });
@@ -246,7 +246,7 @@ describe('냉장고와 로그인 (REQ-148 · REQ-150)', () => {
     expect(sentOnly()).toEqual([]);
   });
   it('시연 재고 상세의 주소에 재고 ID가 없다', () => {
-    renderApp('/fridge/seed-egg');
+    renderDetail('seed-egg');
     expect(paths()).toEqual(['/fridge/detail']);
     expect(JSON.stringify(window.dataLayer)).not.toContain('seed-egg');
   });
