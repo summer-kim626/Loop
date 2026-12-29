@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyze, TIMEOUT_MS } from './analyze';
 import { getFailStreak } from './failStreak';
 import { suggestCandidates } from './candidates';
-import { countThisWeek, recordDecision, getDecisions } from './decisions';
+import { recordDecision, getDecisions } from './decisions';
 import { validateDraft } from './validation';
 import { EMPTY_DRAFT } from './draft';
 import { KEYS, setDemo } from '../lib/storage';
@@ -104,12 +104,11 @@ describe('candidates · decisions · validation', () => {
     expect(getDecisions()[0].choice).toBe('buy');
     expect(getDecisions()[0]).not.toHaveProperty('systemVerdict');
   });
-  it('판정이 든 이전 기록도 지우지 않고 읽고 센다 (REQ-042)', () => {
+  it('판정이 든 이전 기록도 지우지 않고 읽는다 (REQ-042)', () => {
     const old = (id: string, choice: string) => ({ id, resultId: id, date: TODAY, ingredientId: 'egg', systemVerdict: 'reduce', choice });
     const list = [old('a', 'reduce'), old('b', 'buy')];
     localStorage.setItem(KEYS.decisions, JSON.stringify(list));
     expect(getDecisions()).toEqual(list);
-    expect(countThisWeek(getDecisions(), TODAY)).toBe(2);
     recordDecision('c', 'onion', 'skip');
     expect(getDecisions()).toHaveLength(3);
   });

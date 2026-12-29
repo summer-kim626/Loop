@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BottomSheet } from './BottomSheet';
 import { DEMO_ACCOUNT, isDemoAccount } from '../services/membership';
 
@@ -9,7 +9,11 @@ export const LOGIN_ERROR_TEXT = 'ID 또는 비밀번호가 맞지 않아요';
  * 로그인 폼 (REQ-155). 안내한 시연 계정만 통과한다.
  * 입력값은 이 컴포넌트의 상태에만 두고 저장하거나 보내지 않는다.
  */
-export function LoginSheet({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
+export function LoginSheet({ onSuccess, onClose, notice }: {
+  onSuccess: () => void; onClose: () => void;
+  /** 로그인하기 전에 알릴 내용 */
+  notice?: ReactNode;
+}) {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<null | 'blank' | 'mismatch'>(null);
@@ -36,6 +40,7 @@ export function LoginSheet({ onSuccess, onClose }: { onSuccess: () => void; onCl
   return (
     <BottomSheet title="로그인" onClose={onClose}>
       <form className="stack" noValidate autoComplete="off" onSubmit={submit}>
+        {notice}
         <div className="notice">
           <span>시연 계정: ID <b>{DEMO_ACCOUNT.id}</b> · 비밀번호 <b>{DEMO_ACCOUNT.password}</b></span>
         </div>

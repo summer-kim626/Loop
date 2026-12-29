@@ -16,7 +16,7 @@ const VALUES = {
   quantity_range: ['small', 'medium', 'large', 'multiple', 'unknown'],
   add_source: ['result', 'register'],
   method: ['demo'],
-  sign_up_source: ['result', 'register', 'mode_switch', 'backup_import'],
+  sign_up_source: ['result', 'register', 'mode_switch', 'backup_import', 'my_page'],
 } as const;
 
 /** 이벤트마다 함께 보내는 값 (REQ-148, 이벤트 텍소노미 v1) */

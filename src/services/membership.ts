@@ -2,6 +2,8 @@ import { today } from '../lib/clock';
 import { getInventory, getMember, isRealMode, setInventory, setMember } from '../lib/storage';
 import type { InventoryLot } from '../data/types';
 import { requestPersist, startEmpty } from './backup';
+import { isDraftEmpty, loadDraft, saveDraft } from './draft';
+import { loadRegisterDraft, saveRegisterDraft } from './registerDraft';
 
 /** 로그인 폼에 그대로 보여 주는 시연 계정. 공개된 값이라 비밀값이 아니다 (REQ-155) */
 export const DEMO_ACCOUNT = { id: 'demo', password: 'demo1234' } as const;
@@ -45,4 +47,21 @@ export function joinAndAdd(lots: InventoryLot[]): boolean {
   setInventory(before);
   setMember(memberBefore);
   return false;
+}
+
+/**
+ * 재고를 더하지 않고 로그인만 한다 (REQ-158). 시연 모드면 예시 데이터를 비우고 내 냉장고 모드로 바꾼다.
+ * startEmpty가 함께 지우는 작성 중 입력은 되돌려 놓는다.
+ */
+export function loginOnly(): boolean {
+  const draft = loadDraft();
+  const registering = loadRegisterDraft(today());
+  if (!join()) return false;
+  if (!isRealMode()) {
+    startEmpty();
+    void requestPersist();
+    if (!isDraftEmpty(draft)) saveDraft(draft);
+    if (registering.items.length > 0) saveRegisterDraft(registering);
+  }
+  return true;
 }

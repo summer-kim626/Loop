@@ -36,7 +36,7 @@ export function filterCounts(rows: LotRow[]): Record<InventoryFilter, number> {
   };
 }
 
-/** 기한이 지나지 않은 재료 종류 수 — 홈 "냉장고 재료" 지표와 같은 계산 */
+/** 기한이 지나지 않은 재료 종류 수 — 냉장고 화면과 마이페이지가 쓴다 */
 export function freshKinds(inventory: InventoryLot[], today: string): number {
   return new Set(inventory.filter((l) => diffDays(today, l.expiresAt) >= 0).map((l) => l.ingredientId)).size;
 }

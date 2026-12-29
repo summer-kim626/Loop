@@ -11,7 +11,7 @@ import { FAILURE_LABEL, type FailureType } from '../data/types';
 import { getScenario, type ScenarioId } from '../data/scenarios';
 import { clearAll, getBackupMeta, getDemo, getInventory, getMode, setDemo, setMode, useStored } from '../lib/storage';
 import { applyScenario } from '../services/scenario';
-import { isFirstLogin, isMember, join, logout } from '../services/membership';
+import { isFirstLogin, isMember, join } from '../services/membership';
 import {
   applyBackup, BACKUP_ERROR_TEXT, daysSinceExport, downloadBackup, exportedDate, lastExportLabel, parseBackup,
   readFileText, requestPersist, shouldSuggestBackup, startEmpty, type BackupError, type BackupFile,
@@ -221,10 +221,6 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
             onClick={() => { if (!collecting) agree(); else if (!refuse()) toast(NOT_SAVED_TEXT); }} />
         </div>
         <p className="field-hint" style={{ margin: 0 }}>{DATA_TEXT}</p>
-        {member && (
-          <button type="button" className="btn btn-ghost btn-block"
-            onClick={() => { if (logout()) toast('로그아웃했어요. 재고와 기록은 이 기기에 남아 있어요'); }}>로그아웃</button>
-        )}
       </section>
     </BottomSheet>
   );

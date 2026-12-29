@@ -29,10 +29,3 @@ export function addDays(date: string, days: number): string {
 export function diffDays(a: string, b: string): number {
   return Math.round((toUtcMs(b) - toUtcMs(a)) / DAY_MS);
 }
-
-/** 이번 주 월요일 */
-export function startOfWeek(date: string): string {
-  const day = new Date(toUtcMs(date)).getUTCDay(); // 0 일 ~ 6 토
-  const back = day === 0 ? 6 : day - 1;
-  return addDays(date, -back);
-}

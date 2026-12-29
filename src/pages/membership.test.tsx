@@ -255,11 +255,11 @@ describe('로그아웃 (REQ-156)', () => {
     setMember({ joinedAt: TODAY });
     setMode('real');
     setInventory([lot('egg', 10, 5)]);
-    const { user, unmount } = renderApp('/');
-    await user.click(button('설정'));
+    const { user, unmount } = renderApp('/my');
     await user.click(button('로그아웃'));
     expect(screen.getByText('로그아웃했어요. 재고와 기록은 이 기기에 남아 있어요')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '로그아웃' })).toBeNull();
+    expect(screen.getByRole('heading', { name: '오늘 장 보러 가세요?' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(isMember()).toBe(false);
     expect(getMode()).toBe('real');
     expect(getInventory()).toHaveLength(1);
@@ -269,12 +269,12 @@ describe('로그아웃 (REQ-156)', () => {
     await login(again);
     expect(getInventory()).toHaveLength(2);
   });
-  it('시연 모드의 로그인 상태에서도 보이고, 로그아웃 상태에서는 없다', async () => {
+  it('설정 패널에는 없다', async () => {
+    setMember({ joinedAt: TODAY });
     const { user } = renderApp('/');
     await user.click(button('시연'));
+    expect(screen.getByRole('dialog', { name: '시연용 도구' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '로그아웃' })).toBeNull();
-    act(() => { setMember({ joinedAt: TODAY }); });
-    expect(button('로그아웃')).toBeInTheDocument();
   });
   it('처음 로그인은 한 번뿐이고, 처음 상태로 되돌리면 다시 처음이다', () => {
     expect(isFirstLogin()).toBe(true);

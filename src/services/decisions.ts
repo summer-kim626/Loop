@@ -1,4 +1,4 @@
-import { startOfWeek, today } from '../lib/clock';
+import { today } from '../lib/clock';
 import { newId } from '../lib/ids';
 import { KEYS, isRealMode, read, write } from '../lib/storage';
 
@@ -48,9 +48,4 @@ export function recordDecision(resultId: string, ingredientId: string | null, ch
     id: existing?.id ?? newId('dec'), resultId, date: today(), ingredientId, choice,
   };
   write(KEYS.decisions, existing ? list.map((r) => (r.resultId === resultId ? rec : r)) : [...list, rec]);
-}
-
-export function countThisWeek(list: DecisionRecord[], t = today()): number {
-  const start = startOfWeek(t);
-  return list.filter((r) => r.date >= start && r.date <= t).length;
 }

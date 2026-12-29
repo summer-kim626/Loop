@@ -239,23 +239,21 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
   });
 });
 
-describe('홈 (REQ-020 ~ REQ-022)', () => {
-  it('임박 3개 · 배지 글자, 재료 수 지표', () => {
+describe('홈 (REQ-020 · REQ-021)', () => {
+  it('임박 3개 · 배지 글자, 요약 지표는 없다', () => {
     setInventory([lot('potato', 3, 5), lot('tofu', 1, 1), lot('milk', 1000, 2), lot('onion', 1000, 10)]);
     renderApp('/');
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([expect.stringContaining('D-1'), expect.stringContaining('D-2'), expect.stringContaining('D-5')]);
-    expect(screen.getByText('냉장고 재료').previousSibling).toHaveTextContent('4');
+    expect(screen.queryByText(/이번 주 요약|아낀 금액|냉장고 재료/)).toBeNull();
   });
   it('여유 있음 빈 상태', () => {
     setInventory([lot('onion', 1000, 10)]);
     renderApp('/');
     expect(screen.getByText('이번 주는 여유 있어요')).toBeInTheDocument();
   });
-  it('진입 카드 → 입력 화면, 지표 → 준비 중', async () => {
+  it('진입 카드 → 입력 화면', async () => {
     const { user } = renderApp('/');
-    await user.click(screen.getByRole('button', { name: /아낀 금액/ }));
-    expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /사려는 재료와 양/ }));
     expect(screen.getByLabelText('재료')).toBeInTheDocument();
   });
@@ -1018,9 +1016,9 @@ describe('냉장고 진입 경로 (REQ-095)', () => {
     expect(nav().getByRole('button', { name: /냉장고/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('홈 냉장고 재료 지표 → 냉장고', async () => {
+  it('홈 냉장고 전체 보기 → 냉장고', async () => {
     const { user } = renderApp('/');
-    await user.click(screen.getByRole('button', { name: /냉장고 재료/ }));
+    await user.click(screen.getByRole('button', { name: '냉장고 전체 보기' }));
     expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
   });
 
@@ -1034,9 +1032,9 @@ describe('냉장고 진입 경로 (REQ-095)', () => {
     expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
   });
 
-  it('레시피 · 마이 탭과 아낀 금액 지표는 여전히 준비 중', async () => {
+  it('레시피 탭은 여전히 준비 중', async () => {
     const { user } = renderApp('/');
-    await user.click(nav().getByRole('button', { name: /마이/ }));
+    await user.click(nav().getByRole('button', { name: /레시피/ }));
     expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
   });
 });
