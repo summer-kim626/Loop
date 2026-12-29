@@ -55,12 +55,6 @@ describe('셸 (REQ-001, REQ-005)', () => {
     expect(link).toHaveAttribute('href', '/landing.html');
     expect(screen.getByRole('navigation', { name: '주 메뉴' })).toContainElement(link);
   });
-  it('준비 중 탭은 이동하지 않고 안내', async () => {
-    const { user } = renderApp('/');
-    await user.click(screen.getByRole('button', { name: /레시피/ }));
-    expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
-    expect(screen.getByText('기한이 얼마 안 남았어요')).toBeInTheDocument();
-  });
   it('하위 화면 헤더: 뒤로가기 · 살까말까 · 제목, 로그인 없음', () => {
     renderApp('/simulate');
     expect(screen.getByRole('button', { name: '뒤로가기' })).toBeInTheDocument();
@@ -1030,11 +1024,5 @@ describe('냉장고 진입 경로 (REQ-095)', () => {
     expect(nav().getByRole('button', { name: /냉장고/ })).toHaveAttribute('aria-current', 'page');
     await user.click(screen.getByRole('button', { name: '뒤로가기' }));
     expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
-  });
-
-  it('레시피 탭은 여전히 준비 중', async () => {
-    const { user } = renderApp('/');
-    await user.click(nav().getByRole('button', { name: /레시피/ }));
-    expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
   });
 });

@@ -7,22 +7,20 @@ import { CheckCartIcon, FridgeIcon, HomeIcon, RecipeIcon, UserIcon } from './Ico
 import { LoginNotice } from './LoginNotice';
 import { LoginSheet } from './LoginSheet';
 import { LogoLink } from './LogoLink';
-import { COMING_SOON, useToast } from './Toast';
 
 const MY_PATH = '/my';
 const TABS = [
   { label: '홈', path: '/', Icon: HomeIcon },
   { label: '냉장고', path: '/fridge', Icon: FridgeIcon },
   { label: '사기 전 확인', path: '/simulate', Icon: CheckCartIcon },
-  { label: '레시피', path: null, Icon: RecipeIcon },
+  { label: '레시피', path: '/recipes', Icon: RecipeIcon },
   { label: '마이', path: MY_PATH, Icon: UserIcon },
 ] as const;
 
-/** 주 메뉴 5개 — 모바일은 하단 탭, 768px 이상은 왼쪽 내비게이션 (REQ-005 · REQ-111). 화면이 없는 메뉴는 준비 중 안내, 냉장고는 REQ-095, 마이는 REQ-157 · REQ-158 */
+/** 주 메뉴 5개 — 모바일은 하단 탭, 768px 이상은 왼쪽 내비게이션 (REQ-005 · REQ-111). 냉장고는 REQ-095, 레시피는 REQ-159, 마이는 REQ-157 · REQ-158 */
 export function TabBar() {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
-  const toast = useToast();
   const member = useStored(isMember);
   const [loginOpen, setLoginOpen] = useState(false);
 
@@ -34,9 +32,8 @@ export function TabBar() {
     navigate(pathname, { replace: true });
   }, [loginAsked, navigate, pathname]);
 
-  const onTab = (path: string | null) => {
-    if (path === null) toast(COMING_SOON);
-    else if (path === MY_PATH && !member) setLoginOpen(true);
+  const onTab = (path: string) => {
+    if (path === MY_PATH && !member) setLoginOpen(true);
     else navigate(path);
   };
 
@@ -53,7 +50,7 @@ export function TabBar() {
     <nav className="tabbar" aria-label="주 메뉴">
       <LogoLink className="nav-logo"><span>살까</span><span>말까</span></LogoLink>
       {TABS.map(({ label, path, Icon }) => {
-        const active = path === '/' ? pathname === '/' : path !== null && pathname.startsWith(path);
+        const active = path === '/' ? pathname === '/' : pathname.startsWith(path);
         return (
           <button key={label} type="button" className="tab" aria-current={active ? 'page' : undefined}
             onClick={() => onTab(path)}>

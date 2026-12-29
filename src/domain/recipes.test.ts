@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchRecipes, mealsNowFrom } from './recipes';
+import { filterIngredients, filterRecipes, listRecipes, matchRecipes, mealsNowFrom } from './recipes';
 import { INGREDIENTS } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
 import { lot, profile, TODAY } from '../test/fixtures';
@@ -67,5 +67,46 @@ describe('먹으면 안 되는 레시피 제외 (REQ-061, SCRUM-38)', () => {
       }
     }
     expect(violations).toBe(0);
+  });
+});
+
+describe('레시피 목록 (REQ-159 · REQ-160)', () => {
+  const isReady = (items: ReturnType<typeof listRecipes>, name: string) => items.find((i) => i.recipe.name === name)?.ready;
+  it('딱 맞는 양이면 바로 가능하고 앞에 온다. 나머지는 저장된 순서', () => {
+    const items = listRecipes([lot('egg', 2, 5), lot('green_onion', 20, 5)], profile(), TODAY);
+    expect(items[0]).toMatchObject({ recipe: { name: '계란말이' }, ready: true });
+    expect(items.slice(1).map((i) => i.recipe.id)).toEqual(RECIPES.filter((r) => r.name !== '계란말이').map((r) => r.id));
+  });
+  it('양이 모자라거나 기한이 지난 재료가 있으면 바로 가능이 아니다', () => {
+    expect(isReady(listRecipes([lot('egg', 1, 5), lot('green_onion', 300, 5)], profile(), TODAY), '계란말이')).toBe(false);
+    expect(isReady(listRecipes([lot('egg', 10, 5), lot('spinach', 200, -1)], profile(), TODAY), '시금치 계란볶음')).toBe(false);
+  });
+  it('알레르기 · 기피 재료가 든 레시피는 뺀다', () => {
+    const items = listRecipes([], profile({ allergies: ['새우'], dislikes: ['두부'] }), TODAY);
+    expect(items.some((i) => i.recipe.ingredients.some((ri) => ['shrimp', 'tofu'].includes(ri.ingredientId)))).toBe(false);
+    expect(items.length).toBeLessThan(RECIPES.length);
+  });
+  it('바로 가능 판단이 결과 화면의 분류와 같다', () => {
+    const inv = [lot('egg', 6, 5), lot('green_onion', 300, 5), lot('onion', 1000, 9), lot('tofu', 1, 2), lot('potato', 1, 3)];
+    const ready = listRecipes(inv, profile(), TODAY).filter((i) => i.ready).map((i) => i.recipe.id);
+    const onion = matchRecipes('onion', 1000, inv, profile(), TODAY);
+    const hasOnion = (id: string) => RECIPES.find((r) => r.id === id)!.ingredients.some((ri) => ri.ingredientId === 'onion');
+    expect(ready.filter(hasOnion)).toEqual(onion.ready.map((r) => r.recipeId));
+  });
+});
+
+describe('레시피 재료 필터 (REQ-162)', () => {
+  const all = listRecipes([], profile(), TODAY);
+  const pick = (ids: string[], matchAll: boolean) => filterRecipes(all, ids, matchAll).map((i) => i.recipe.name);
+  it('쓰이는 재료만 많이 쓰이는 순서로, 제외된 레시피의 재료는 뺀다', () => {
+    expect(filterIngredients(all)).toHaveLength(17);
+    expect(filterIngredients(all).slice(0, 4)).toEqual(['onion', 'egg', 'green_onion', 'chicken_thigh']);
+    expect(filterIngredients(listRecipes([], profile({ allergies: ['새우'] }), TODAY))).not.toContain('shrimp');
+  });
+  it('기본은 하나라도, 체크하면 모두 들어간 레시피. 고르지 않으면 전체', () => {
+    expect(pick([], true)).toHaveLength(RECIPES.length);
+    expect(pick(['kimchi', 'spinach'], false)).toEqual(['시금치 계란볶음', '김치찌개']);
+    expect(pick(['kimchi', 'spinach'], true)).toEqual([]);
+    expect(pick(['egg', 'green_onion'], true)).toEqual(['양파 달걀볶음', '계란말이', '새우 계란볶음밥']);
   });
 });

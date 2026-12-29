@@ -201,6 +201,7 @@ describe('화면 주소 정리 (REQ-150)', () => {
     expect(cleanPath('/fridge/seed-egg')).toBe('/fridge/detail');
     expect(cleanPath('/fridge/add')).toBe('/fridge/add');
     expect(cleanPath('/my')).toBe('/my');
+    expect(cleanPath('/recipes')).toBe('/recipes');
     expect(cleanPath('/landing.html')).toBe('/landing');
     expect(cleanPath('/없는-화면')).toBeNull();
     expect(cleanLocation('/landing', '?utm_source=naver&utm_medium=cpc&q=양파')).toBe(`${location.origin}/landing?utm_source=naver&utm_medium=cpc`);

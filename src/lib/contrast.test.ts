@@ -44,5 +44,7 @@ describe('컬러 토큰 대비 (REQ-001, WCAG AA)', () => {
       const rule = app.match(new RegExp(`\\.badge-${tone} \\{[^}]*color: var\\(--color-([a-z-]+)\\)`))!;
       expect(contrast(token(rule[1]), soft(tone)), tone).toBeGreaterThanOrEqual(4.5);
     }
+    // 바로 만들 수 있는 레시피 카드의 글자 (REQ-160)
+    expect(contrast(token('text'), soft('primary'))).toBeGreaterThanOrEqual(4.5);
   });
 });

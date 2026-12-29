@@ -331,6 +331,24 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 }
 .lot-card:active { background: var(--color-primary-soft); }
 .lot-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.recipe-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* 바로 만들 수 있는 레시피: 배경색 + "바로 가능" 글자 (REQ-160). 옅은 배경 위 글자는 대비를 위해 기본 색 */
+.recipe-card.ready { background: var(--color-primary-soft); }
+.recipe-card.ready .ing-tile { background: var(--color-surface); }
+.recipe-card-ings { color: var(--color-text-sub); overflow-wrap: anywhere; }
+.recipe-card.ready .recipe-card-ings { color: var(--color-text); }
+.recipe-card-foot { margin-top: auto; padding-top: 8px; }
+/* 재료 필터: 두 줄을 함께 옆으로 넘긴다 (REQ-162). 안쪽 여백은 초점 테두리가 잘리지 않게 */
+.recipe-filter { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.recipe-filter h2 { margin: 0; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-primary); }
+.chip-lines {
+  display: flex; flex-direction: column; gap: 8px; overflow-x: auto;
+  margin-inline: calc(var(--page-pad) * -1); padding: 5px var(--page-pad);
+}
+.chip-line { display: flex; gap: 8px; width: max-content; }
+.chip-line .chip { flex: none; }
 .lot-card-name { margin-top: 6px; font-size: 16px; overflow-wrap: anywhere; }
 .lot-card-foot { width: 100%; display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; }
 .ing-tile {
@@ -408,7 +426,9 @@ a.header-logo, a.nav-logo { text-decoration: none; }
   .toast { bottom: 32px; left: calc(50% + var(--nav-w) / 2); }
 
   .lot-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+  .recipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   .lot-card { padding: 16px; }
+  .recipe-card.ready:hover { box-shadow: inset 0 0 0 1.5px var(--color-primary); }
   .lot-card:hover, .lot-row:hover, .metric:not(.static):hover { background: var(--color-primary-soft); }
   .hero-card:hover { filter: brightness(1.06); }
 }
@@ -424,6 +444,8 @@ a.header-logo, a.nav-logo { text-decoration: none; }
   }
   .tab { flex-direction: row; justify-content: flex-start; min-height: 48px; padding: 0 14px; gap: 12px; font-size: 15px; }
   .tab[aria-current='page'] { font-weight: 800; }
+
+  .recipe-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
   .page.home, .page.result, .page.fridge-detail {
     display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; align-content: start; gap: 24px 32px;
@@ -478,3 +500,9 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 }
 .freq-cell[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-primary-soft); }
 .freq-check { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--color-primary); color: var(--color-on-primary); }
+
+/* 재료 필터가 두 줄에 모두 들어가는 너비부터는 넘기지 않고 펼친다 (REQ-162) */
+@media (min-width: 1200px) {
+  .chip-lines { flex-flow: row wrap; overflow-x: visible; margin-inline: 0; padding-inline: 0; }
+  .chip-line { display: contents; }
+}

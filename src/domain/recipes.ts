@@ -73,3 +73,40 @@ export function mealsNowCalculator(inventory: InventoryLot[], profile: Profile, 
   return (ingredient: Ingredient, quantityBase: number, mealsTotal: number) =>
     mealsNowFrom(matchRecipes(ingredient.id, quantityBase, inventory, profile, today), mealsTotal);
 }
+
+export interface RecipeListItem {
+  recipe: Recipe;
+  /** 1인분 재료가 모두 기한 안에 충분히 있다 */
+  ready: boolean;
+}
+
+/** 레시피 화면의 전체 목록. 바로 만들 수 있는 것부터, 그 안에서는 저장된 순서 (REQ-159 · REQ-160) */
+export function listRecipes(
+  inventory: InventoryLot[], profile: Profile, today: string, recipes: Recipe[] = RECIPES,
+): RecipeListItem[] {
+  const items = recipes.filter((r) => !isBlocked(r, profile)).map((recipe) => ({
+    recipe,
+    ready: recipe.ingredients.every((ri) => freshStock(inventory, ri.ingredientId, today) + 1e-6 >= ri.amountBase),
+  }));
+  return [...items.filter((i) => i.ready), ...items.filter((i) => !i.ready)];
+}
+
+/** 필터에 놓을 재료 ID. 많이 쓰이는 순서, 같으면 저장된 레시피에 먼저 나온 순서 (REQ-162) */
+export function filterIngredients(items: RecipeListItem[], recipes: Recipe[] = RECIPES): string[] {
+  const shown = new Set(items.map((i) => i.recipe.id));
+  const count = new Map<string, number>();
+  for (const r of recipes) {
+    if (!shown.has(r.id)) continue;
+    for (const { ingredientId } of r.ingredients) count.set(ingredientId, (count.get(ingredientId) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
+/** 고른 재료로 거른다. 기본은 하나라도, matchAll이면 모두 들어간 레시피 (REQ-162) */
+export function filterRecipes(items: RecipeListItem[], ingredientIds: string[], matchAll: boolean): RecipeListItem[] {
+  if (ingredientIds.length === 0) return items;
+  return items.filter(({ recipe }) => {
+    const has = (id: string) => recipe.ingredients.some((ri) => ri.ingredientId === id);
+    return matchAll ? ingredientIds.every(has) : ingredientIds.some(has);
+  });
+}
