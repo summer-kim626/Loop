@@ -13,7 +13,7 @@ import { useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import { STORAGE_LABEL, type BaseUnit, type InventoryLot, type Storage } from '../data/types';
 import { QUESTIONS } from '../domain/answers';
-import { matchRecipes } from '../domain/recipes';
+import { MAX_RESULT_RECIPES, matchRecipes } from '../domain/recipes';
 import { simulate, type SimulationInput } from '../domain/simulate';
 import { mealsNowCalculator } from '../domain/recipes';
 import { addDays, today } from '../lib/clock';
@@ -24,9 +24,6 @@ import { clearDraft } from '../services/draft';
 import { isFirstLogin, signIn } from '../services/membership';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, isMember, setInventory, setProfile, useStored } from '../lib/storage';
-
-/** 구역마다 보여 줄 레시피 카드 수 (REQ-062) */
-const MAX_RECIPES = 4;
 
 function recalc(input: SimulationInput) {
   const inventory = getInventory();
@@ -208,7 +205,7 @@ export function Result() {
             <div>
               <h3 className="small section-head"><span><span className="key on" aria-hidden />바로 만들 수 있어요</span>{c.meals_now !== null && <span>{c.meals_now}끼</span>}</h3>
               <ul className="recipe-grid result-recipes">
-                {recipes.ready.slice(0, MAX_RECIPES).map((m) => (
+                {recipes.ready.slice(0, MAX_RESULT_RECIPES).map((m) => (
                   <li key={m.recipeId}><ResultRecipeCard match={m} ingredient={ing} meals={Math.min(m.servings, c.meals_total)} /></li>
                 ))}
               </ul>
@@ -218,7 +215,7 @@ export function Result() {
             <div>
               <h3 className="small section-head section-head-start">{restMeals > 0 && <span className="key" aria-hidden />}{restMeals > 0 ? `나머지 ${restMeals}끼는 이렇게` : '재료가 더 필요해요'}</h3>
               <ul className="recipe-grid result-recipes">
-                {recipes.needsMore.slice(0, MAX_RECIPES).map((m) => (
+                {recipes.needsMore.slice(0, MAX_RESULT_RECIPES).map((m) => (
                   <li key={m.recipeId}><ResultRecipeCard match={m} ingredient={ing} /></li>
                 ))}
               </ul>

@@ -1,6 +1,11 @@
 import { today } from '../lib/clock';
 import { euroRo } from '../lib/josa';
+import { getIngredient } from '../data/ingredients';
+import { RECIPE_ICONS } from '../data/recipeIcons';
 import { STORAGE_LABEL } from '../data/types';
+import { MAX_RESULT_RECIPES, recipePortion, type RecipeMatch } from '../domain/recipes';
+import type { SimulationResult } from '../domain/simulate';
+import { formatBase } from '../lib/format';
 import { SCENARIOS, type ScenarioId } from '../data/scenarios';
 import {
   QUANTITY_RULES, SCENARIO_HINT, clampQuantity, getScenarioById, runSimulation, stepQuantity, type LandingOutcome,
@@ -11,6 +16,68 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   if (className) e.className = className;
   if (text !== undefined) e.textContent = text;
   return e;
+}
+
+const amountOf = (ingredientId: string, amount: number) => formatBase(amount, getIngredient(ingredientId)?.baseUnit ?? 'ea');
+
+/** 앱의 AlertIcon과 같은 그림 */
+function alertIcon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [k, v] of Object.entries({
+    viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor',
+    'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  })) svg.setAttribute(k, v);
+  for (const d of ['M12 3l10 18H2z', 'M12 10v4M12 17h.01']) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/** 앱의 ResultRecipeCard와 같은 내용. 랜딩에서는 누를 수 없다 (REQ-133) */
+function recipeCard(m: RecipeMatch, r: SimulationResult): HTMLLIElement {
+  const ready = m.missing.length === 0;
+  const card = el('li', ready ? 'sim-recipe ready' : 'sim-recipe');
+  const tile = el('span', 'sim-recipe-icon');
+  tile.setAttribute('aria-hidden', 'true');
+  const src = RECIPE_ICONS[m.recipeId];
+  if (src) {
+    const img = el('img');
+    img.src = src;
+    img.alt = '';
+    tile.append(img);
+  } else tile.textContent = m.name.slice(0, 1);
+  card.append(tile, el('b', undefined, m.name), el('span', 'sim-recipe-sub', `${m.minutes}분`));
+  if (!ready) {
+    const chips = el('span', 'sim-missing');
+    for (const x of m.missing) {
+      const chip = el('span', undefined, `${x.name} ${amountOf(x.ingredientId, x.amountBase)}`);
+      chip.append(el('span', 'sr-only', ' 필요'));
+      chips.append(chip);
+    }
+    card.append(chips);
+  }
+  const portion = recipePortion(m.recipeId, r.ingredientId);
+  const foot = el('span', 'sim-recipe-foot');
+  if (portion !== undefined) foot.append(el('span', 'sim-recipe-sub', `1끼에 ${r.ingredientName} ${amountOf(r.ingredientId, portion)}`));
+  if (ready) foot.append(el('strong', undefined, `최대 ${Math.min(m.servings, r.calc.meals_total)}끼`));
+  card.append(foot);
+  return card;
+}
+
+function recipeSection(title: string, meals: string | null, list: RecipeMatch[], r: SimulationResult): HTMLElement {
+  const box = el('div', 'sim-recipes');
+  const head = el('h4', 'sim-recipes-title');
+  head.append(el('span', undefined, title));
+  if (meals) head.append(document.createTextNode(' '), el('span', undefined, meals));
+  const ul = el('ul');
+  ul.append(...list.slice(0, MAX_RESULT_RECIPES).map((m) => recipeCard(m, r)));
+  box.append(head, ul);
+  // 양을 바꿀 때마다 카드를 모두 읽지 않도록 결과 영역의 aria-live에서 뺀다
+  box.setAttribute('aria-live', 'off');
+  return box;
 }
 
 const qtyText = (q: number, unit: string) => `${q}${unit}`;
@@ -68,15 +135,18 @@ export function mountSimulator(root: HTMLElement | null = document.getElementByI
     if (r.calc.meals_total === 0) result!.append(el('p', 'sim-sub', '한 끼 분량보다 적은 양이에요'));
     result!.append(el('p', 'sim-expiry', `${STORAGE_LABEL[r.storage]} ${r.calc.expiry_days}일 안에 드세요`));
     if (r.freezeDays !== null) result!.append(el('p', 'sim-sub', `나눠서 냉동하면 ${r.freezeDays}일까지 보관할 수 있어요`));
-    if (r.calc.meals_in_stock > 0) result!.append(el('p', 'sim-stock', `집에 이미 ${r.calc.meals_in_stock}끼 있어요`));
+    if (r.calc.meals_in_stock > 0) {
+      const stock = el('p', 'sim-stock');
+      stock.append(alertIcon(), el('span', undefined, `집에 이미 ${amountOf(r.ingredientId, r.calc.stock_base)} 있어요`));
+      result!.append(stock);
+    }
 
-    if (o.recipes.length > 0) {
-      const box = el('div', 'sim-recipes');
-      box.append(el('p', 'sim-recipes-title', '바로 만들 수 있는 레시피'));
-      const list = el('ul');
-      for (const name of o.recipes) list.append(el('li', undefined, name));
-      box.append(list);
-      result!.append(box);
+    const { ready, needsMore } = o.recipes;
+    const now = r.calc.meals_now ?? 0;
+    const rest = r.calc.meals_total - now;
+    if (ready.length > 0) result!.append(recipeSection('바로 만들 수 있어요', `${now}끼`, ready, r));
+    if (needsMore.length > 0) {
+      result!.append(recipeSection(rest > 0 ? `나머지 ${rest}끼는 이렇게` : '재료가 더 필요해요', null, needsMore, r));
     }
 
     const note = el('p', 'sim-note', '끼니 수와 소비기한은 추정값이에요');

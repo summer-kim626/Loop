@@ -1,9 +1,8 @@
 import { RecipeIcon } from './RecipeIcon';
 import { useToast } from './Toast';
 import { getIngredient } from '../data/ingredients';
-import { RECIPES } from '../data/recipes';
 import type { Ingredient } from '../data/types';
-import type { RecipeListItem, RecipeMatch } from '../domain/recipes';
+import { recipePortion, type RecipeListItem, type RecipeMatch } from '../domain/recipes';
 import { formatBase } from '../lib/format';
 
 export const DETAIL_SOON = '상세 화면 개발 중';
@@ -34,7 +33,7 @@ interface ResultRecipeCardProps {
 /** 분석 결과의 레시피 카드 — 확인한 재료의 1끼 사용량과 최대 끼니, 모자란 재료 (REQ-062) */
 export function ResultRecipeCard({ match, ingredient, meals }: ResultRecipeCardProps) {
   const toast = useToast();
-  const portion = RECIPES.find((r) => r.id === match.recipeId)?.ingredients.find((i) => i.ingredientId === ingredient.id)?.amountBase;
+  const portion = recipePortion(match.recipeId, ingredient.id);
   return (
     <button type="button" className={match.missing.length === 0 ? 'lot-card recipe-card ready' : 'lot-card recipe-card'} onClick={() => toast(DETAIL_SOON)}>
       <RecipeIcon recipeId={match.recipeId} name={match.name} />

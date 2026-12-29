@@ -4,6 +4,8 @@ import type { Ingredient, InventoryLot, Profile, Recipe } from '../data/types';
 import { freshStock } from './simulate';
 
 export const MAX_CANDIDATES = 30;
+/** 분석 결과에서 구역마다 보여 줄 레시피 수. 앱과 랜딩이 함께 쓴다 (REQ-062 · REQ-133) */
+export const MAX_RESULT_RECIPES = 4;
 
 export interface RecipeMatch {
   recipeId: string;
@@ -25,6 +27,11 @@ function isBlocked(recipe: Recipe, profile: Profile): boolean {
     const ing = getIngredient(ri.ingredientId);
     return blocked.has(normalizeName(ri.ingredientId)) || (ing !== undefined && blocked.has(normalizeName(ing.name)));
   });
+}
+
+/** 레시피 1인분에 드는 재료의 양(기본 단위). 그 재료가 없으면 undefined (REQ-062) */
+export function recipePortion(recipeId: string, ingredientId: string): number | undefined {
+  return RECIPES.find((r) => r.id === recipeId)?.ingredients.find((i) => i.ingredientId === ingredientId)?.amountBase;
 }
 
 /** 레시피 분류 · 제외 (REQ-060, REQ-061, design D1) */

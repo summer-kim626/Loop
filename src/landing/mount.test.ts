@@ -32,7 +32,7 @@ describe('landing mount (REQ-133)', () => {
     expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
   });
 
-  it('닭다리살 2kg → 12끼 · 냉동 안내, 계란 30개 → 15끼 · 집에 9끼', () => {
+  it('닭다리살 2kg → 12끼 · 냉동 안내, 계란 30개 → 15끼 · 집에 18개', () => {
     const chips = document.querySelectorAll<HTMLButtonElement>('[data-sim="chips"] button');
     chips[1].click();
     expect(text('[data-sim="qty"]')).toBe('2kg');
@@ -41,8 +41,27 @@ describe('landing mount (REQ-133)', () => {
     chips[2].click();
     expect(text('[data-sim="qty"]')).toBe('30개');
     expect(text('[data-sim="result"]')).toContain('15끼');
-    expect(text('[data-sim="result"]')).toContain('집에 이미 9끼 있어요');
+    expect(text('[data-sim="result"]')).toContain('집에 이미 18개 있어요');
+    expect(q('.sim-stock svg')).not.toBeNull();
     expect(text('[data-sim="fridge"]')).toContain('18개');
+  });
+
+  it('레시피 카드: 1끼 사용량, 바로 가능한 카드만 최대 끼니, 모자란 재료, 누를 수 없음 (REQ-062 · REQ-133)', () => {
+    document.querySelectorAll<HTMLButtonElement>('[data-sim="chips"] button')[2].click();
+    const [ready, more] = [...document.querySelectorAll('.sim-recipes')];
+    expect(ready.querySelector('h4')!.textContent).toBe('바로 만들 수 있어요 15끼');
+    expect(more.querySelector('h4')!.textContent).toBe('재료가 더 필요해요');
+    const cards = [...ready.querySelectorAll('li')].map((c) => c.textContent);
+    expect(cards).toHaveLength(3);
+    expect(cards).toContain('계란말이10분1끼에 계란 2개최대 15끼');
+    const needs = [...more.querySelectorAll('li')];
+    expect(needs).toHaveLength(4);
+    for (const c of needs) {
+      expect(c.querySelector('.sim-missing .sr-only')!.textContent).toBe(' 필요');
+      expect(c.textContent).toMatch(/1끼에 계란 \d+개/);
+      expect(c.textContent).not.toMatch(/최대/);
+    }
+    expect(document.querySelector('.sim-recipes button, .sim-recipes a')).toBeNull();
   });
 
   it('± 버튼이 경계에서 비활성이 되고, 시나리오를 바꾸면 처음 양으로 돌아간다', () => {

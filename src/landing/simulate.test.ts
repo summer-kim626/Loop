@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../domain/simulate';
-import { mealsNowCalculator } from '../domain/recipes';
+import { matchRecipes, mealsNowCalculator } from '../domain/recipes';
 import { SCENARIOS, seedConsumptionLog, seedInventory, seedProfile } from '../data/scenarios';
 import { QUANTITY_RULES, clampQuantity, runSimulation, stepQuantity } from './simulate';
 
@@ -39,10 +39,11 @@ describe('landing simulate (REQ-133 · REQ-134)', () => {
     expect(onion.ok && onion.stockLabel).toBeNull();
   });
 
-  it('레시피는 최대 3개이고 이름이 문자열이다', () => {
+  it('레시피는 앱과 같은 분류다 (REQ-134)', () => {
     for (const s of SCENARIOS) {
       const o = runSimulation(s.id, QUANTITY_RULES[s.id].initial, TODAY);
-      expect(o.ok && o.recipes.length).toBeLessThanOrEqual(3);
+      expect(o.ok && o.recipes).toEqual(matchRecipes(s.draft.ingredientId, o.ok ? o.result.quantityBase : 0,
+        seedInventory(TODAY), seedProfile(s.weeklyHomeMeals), TODAY));
     }
   });
 

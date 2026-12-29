@@ -25,6 +25,8 @@
       --on-dark-sub: #D5E4D9;
       /* 시뮬레이터 선택 상태 배경 */
       --sim-selected-bg: #DDF3E6;
+      --danger: #DC2626;          /* CLAUDE.md --color-danger */
+      --warning: #D97706;         /* CLAUDE.md --color-warning */
       --radius-lg: 28px;
       --radius-md: 20px;
       --maxw: 1040px;
@@ -225,11 +227,23 @@
     .sim-meals span { font-size: 16px; color: var(--text-sub); }
     .sim-expiry { margin: 0 0 6px; font-size: 20px; line-height: 1.35; font-weight: 800; }
     .sim-sub { margin: 0 0 6px; font-size: 15px; line-height: 1.5; }
-    .sim-stock { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
-    .sim-recipes { margin: 14px 0; padding: 12px 14px; border-radius: 12px; background: var(--cream); }
-    .sim-recipes-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
-    .sim-recipes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-    .sim-recipes li { padding: 4px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+    .sim-stock { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 16px; font-weight: 700; color: var(--danger); }
+    .sim-stock svg { flex: none; }
+    .sim-recipes { margin: 16px 0; }
+    .sim-recipes-title { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+    .sim-recipes ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .sim-recipe { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .sim-recipe.ready { background: var(--sim-selected-bg); border-color: transparent; }
+    .sim-recipe b { font-size: 16px; overflow-wrap: anywhere; }
+    .sim-recipe-icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 10px; background: var(--cream); font-weight: 800; }
+    .sim-recipe.ready .sim-recipe-icon { background: #fff; }
+    .sim-recipe-icon img { width: 32px; height: 32px; }
+    .sim-recipe-sub { font-size: 13px; color: var(--text-sub); }
+    .sim-missing { display: flex; flex-wrap: wrap; gap: 4px; }
+    .sim-missing > span { padding: 2px 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--warning); font-size: 12px; font-weight: 600; }
+    .sim-recipe-foot { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; }
+    .sim-recipe-foot strong { font-size: 16px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .sim-note { margin: 0 0 16px; font-size: 13px; color: var(--text-sub); }
     .sim-error { margin: 0 0 16px; font-weight: 700; }
     .cta.sm { min-height: 52px; padding: 0 28px; font-size: 18px; gap: 8px; box-shadow: none; border-color: transparent; }
@@ -305,7 +319,7 @@
         <p class="lead">
           살 재료와 양을 넣으면 내 냉장고 재고, 한 끼 소비량,<br />
           소비기한으로 계산해요. 몇 끼 분량인지, 언제까지 먹어야 하는지,<br />
-          집에 이미 몇 끼가 있는지 알려 드려요.
+          집에 이미 얼마나 있는지 알려 드려요.
         </p>
         <div class="hero-cta">
           <a class="cta" data-cta="hero" href="/">살까말까로 계산해 보기 <span class="arrow" aria-hidden="true">→</span></a>

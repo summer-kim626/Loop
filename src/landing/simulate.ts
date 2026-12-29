@@ -1,5 +1,5 @@
 import { freshStock, simulate, type SimulationResult } from '../domain/simulate';
-import { matchRecipes, mealsNowCalculator } from '../domain/recipes';
+import { matchRecipes, mealsNowCalculator, type RecipeMatchResult } from '../domain/recipes';
 import { SCENARIOS, seedConsumptionLog, seedInventory, seedProfile, type Scenario, type ScenarioId } from '../data/scenarios';
 import type { InputUnit } from '../data/types';
 
@@ -24,8 +24,6 @@ export const SCENARIO_HINT: Record<ScenarioId, string> = {
   chicken: '냉장 기한이 짧은 재료',
   egg: '이미 재고가 있는 재료',
 };
-
-export const MAX_RECIPES = 3;
 
 /** 부동소수점 오차 없이 소수 첫째 자리로 맞춘다 */
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -52,8 +50,8 @@ export type LandingOutcome =
       quantity: number;
       unit: InputUnit;
       result: SimulationResult;
-      /** 바로 만들 수 있는 레시피 이름 (최대 MAX_RECIPES) */
-      recipes: string[];
+      /** 앱 분석 결과와 같은 분류 (REQ-060) */
+      recipes: RecipeMatchResult;
       /** 시연 냉장고의 기한 안 재고 표시 (없으면 null) */
       stockLabel: string | null;
     }
@@ -79,8 +77,7 @@ export function runSimulation(id: ScenarioId, quantity: number, today: string): 
   if (!out.ok) return { ok: false, scenario, quantity: q, unit: rule.unit };
 
   const ingredientId = scenario.draft.ingredientId;
-  const recipes = matchRecipes(ingredientId, out.result.quantityBase, inventory, profile, today)
-    .ready.slice(0, MAX_RECIPES).map((r) => r.name);
+  const recipes = matchRecipes(ingredientId, out.result.quantityBase, inventory, profile, today);
   const fresh = freshStock(inventory, ingredientId, today);
   const stockLabel = fresh > 0
     ? inventory.filter((l) => l.ingredientId === ingredientId && l.expiresAt >= today).map((l) => l.displayLabel).join(' · ')
