@@ -13,6 +13,8 @@ import { getInventory, getProfile, isMember, useStored } from '../lib/storage';
 /** 가장 넓은 화면의 카드 수. 좁은 화면에서 넘치는 카드는 CSS로 숨긴다 (fill-home design D3) */
 const MAX_LOTS = 8;
 const MAX_RECIPES = 4;
+const LOCKED_CARDS = 4;
+const EMPTY_TITLE = '냉장고에 재료를 담으면 만들 수 있는 레시피를 알려 드려요';
 
 /** HOME-01 (REQ-020 · REQ-163 ~ REQ-166 · REQ-170) */
 export function Home() {
@@ -46,12 +48,26 @@ export function Home() {
           </button>
         </div>
 
-        {lots.length === 0 ? (
+        {!member ? (
+          <section aria-labelledby="home-lots-title" className="stack">
+            <h2 id="home-lots-title" className="section-title">냉장고 재고</h2>
+            {/* 잠긴 재고: 모양만 있는 카드 위에 로그인 안내를 겹친다 (REQ-170) */}
+            <div className="locked">
+              <ul className="recipe-grid locked-cards" aria-hidden="true">
+                {Array.from({ length: LOCKED_CARDS }, (_, i) => (
+                  <li key={i}><div className="locked-card"><span /><span /><span /><span /></div></li>
+                ))}
+              </ul>
+              <div className="locked-cover">
+                <p className="empty-title">{EMPTY_TITLE}</p>
+                <ViewFridgeLogin className="btn btn-primary" />
+              </div>
+            </div>
+          </section>
+        ) : lots.length === 0 ? (
           <section className="card empty-state" aria-label="냉장고 안내">
-            <p className="empty-title">냉장고에 재료를 담으면 만들 수 있는 레시피를 알려 드려요</p>
-            {member
-              ? <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/fridge/add')}>재료 담기</button>
-              : <ViewFridgeLogin />}
+            <p className="empty-title">{EMPTY_TITLE}</p>
+            <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/fridge/add')}>재료 담기</button>
           </section>
         ) : (
           <>

@@ -85,9 +85,29 @@ it('로그인 전: 재고 없이 로그인 버튼, 로그인하면 홈에 예시
   expect(screen.queryByRole('button', { name: '재료 담기' })).toBeNull();
   await user.click(screen.getByRole('button', { name: '로그인하고 내 냉장고 보기' }));
   await login(user);
+  expect(document.querySelector('.locked')).toBeNull();
   expect(names('냉장고 재고')).toHaveLength(8);
   expect(screen.getByRole('region', { name: RECIPES_TITLE })).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('로그인 전 홈: 냉장고 재고 자리에 읽히지 않는 스켈레톤 4개와 로그인 안내, 취소하면 그대로 (REQ-170)', async () => {
+  setMember({ joinedAt: null });
+  const { user } = renderApp('/');
+  const locked = region('냉장고 재고');
+  expect(locked.getByRole('heading', { name: '냉장고 재고' })).toBeInTheDocument();
+  expect(locked.getByText('냉장고에 재료를 담으면 만들 수 있는 레시피를 알려 드려요')).toBeInTheDocument();
+  expect(locked.queryAllByRole('listitem')).toHaveLength(0);
+  const cards = document.querySelectorAll('[aria-hidden="true"] .locked-card');
+  expect(cards).toHaveLength(4);
+  cards.forEach((c) => { expect(c.textContent).toBe(''); expect(c.querySelector('button, a, [tabindex]')).toBeNull(); });
+  expect(locked.getAllByRole('button').map((b) => b.textContent)).toEqual(['로그인하고 내 냉장고 보기']);
+  expect(screen.queryByRole('region', { name: RECIPES_TITLE })).toBeNull();
+  await user.click(cards[0]!);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await user.click(locked.getByRole('button'));
+  await user.click(screen.getByRole('button', { name: '취소' }));
+  expect(document.querySelectorAll('.locked-card')).toHaveLength(4);
 });
 
 it('로그인 전 냉장고: [재료 직접 담기] 없이 로그인 버튼, 로그인하면 예시 재고 (REQ-170)', async () => {
