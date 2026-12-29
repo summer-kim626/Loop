@@ -3,20 +3,22 @@ import { Header } from '../components/Header';
 import { SmallSearchIcon } from '../components/Icons';
 import { LotCard } from '../components/LotCard';
 import { RecipeCard } from '../components/RecipeCard';
+import { ViewFridgeLogin } from '../components/ViewFridgeLogin';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { sortedLots } from '../domain/inventory';
 import { listRecipes, recommendRecipes } from '../domain/recipes';
 import { today } from '../lib/clock';
-import { getInventory, getProfile, useStored } from '../lib/storage';
+import { getInventory, getProfile, isMember, useStored } from '../lib/storage';
 
 /** 가장 넓은 화면의 카드 수. 좁은 화면에서 넘치는 카드는 CSS로 숨긴다 (fill-home design D3) */
 const MAX_LOTS = 8;
 const MAX_RECIPES = 4;
 
-/** HOME-01 (REQ-020 · REQ-163 ~ REQ-166) */
+/** HOME-01 (REQ-020 · REQ-163 ~ REQ-166 · REQ-170) */
 export function Home() {
   const navigate = useNavigate();
   const toast = useToast();
+  const member = useStored(isMember);
   const inventory = useStored(getInventory);
   const profile = useStored(getProfile);
   const t = today();
@@ -47,7 +49,9 @@ export function Home() {
         {lots.length === 0 ? (
           <section className="card empty-state" aria-label="냉장고 안내">
             <p className="empty-title">냉장고에 재료를 담으면 만들 수 있는 레시피를 알려 드려요</p>
-            <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/fridge/add')}>재료 담기</button>
+            {member
+              ? <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/fridge/add')}>재료 담기</button>
+              : <ViewFridgeLogin />}
           </section>
         ) : (
           <>

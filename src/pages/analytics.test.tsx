@@ -6,12 +6,11 @@ import { AppRoutes } from '../App';
 import { DATA_TEXT, NOT_SAVED_TEXT, page } from '../analytics';
 import { getConsent } from '../analytics/consent';
 import { setNow } from '../lib/clock';
-import { clearAll, getInventory, setDemo, setMember } from '../lib/storage';
+import { clearAll, getInventory, isMember, setDemo, setMember } from '../lib/storage';
 import { TIMEOUT_MS } from '../services/analyze';
 import { EMPTY_DRAFT, saveDraft } from '../services/draft';
 import { deny, gtmScripts, grant, names, resetAnalytics, sent, sentOnly, stubObserver } from '../test/analytics';
 import { TODAY } from '../test/fixtures';
-import { isMember } from '../services/membership';
 import { login, renderApp } from '../test/render';
 
 beforeEach(() => { resetAnalytics(); vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
@@ -33,7 +32,7 @@ const paths = () => sent().filter((e) => e.event === 'page_view').map((e) => new
 describe('기본 수집과 설정 (REQ-146 · REQ-147)', () => {
   const openSwitch = async () => {
     const { user } = renderApp('/');
-    await user.click(button(/시연/));
+    await user.click(button('설정'));
     return { user, sw: screen.getByRole('switch', { name: '이용 기록 수집' }) };
   };
   it('묻지 않고 처음부터 보낸다', async () => {
@@ -96,7 +95,7 @@ describe('서비스 이벤트 (REQ-148)', () => {
   });
 
   it('로그인 상태는 sign_up이 없고, 고친 양으로 구간을 정한다', async () => {
-    setMember({ joinedAt: TODAY });
+    setMember({ joinedAt: TODAY, seeded: true });
     const user = await toResult();
     await user.click(button('샀어요'));
     await user.clear(screen.getByLabelText('양 (g)'));
@@ -150,7 +149,7 @@ describe('서비스 이벤트 (REQ-148)', () => {
     await login(user);
     expect(names().at(-1)).toBe('decision_start');
     vi.restoreAllMocks();
-    act(() => { setMember({ joinedAt: TODAY }); });
+    act(() => { setMember({ joinedAt: TODAY, seeded: true }); });
     fail();
     await user.click(button('추가하기'));
     expect(names().slice(-2)).toEqual(['decision_start', 'decision_complete']);
@@ -224,20 +223,24 @@ describe('냉장고와 로그인 (REQ-148 · REQ-150)', () => {
       { event: 'sign_up', method: 'demo', sign_up_source: 'register' },
     ]);
   });
-  it('모드를 바꾸며 로그인', async () => {
-    const { user } = renderApp('/');
-    await user.click(button(/시연/));
-    await user.click(button('내 냉장고로 쓰기'));
-    await user.click(button('로그인하고 빈 냉장고로 시작'));
+  it.each(['/', '/fridge'])('%s의 빈 화면에서 로그인 (REQ-170)', async (path) => {
+    const { user } = renderApp(path);
+    await user.click(button('로그인하고 내 냉장고 보기'));
     await login(user);
-    expect(sentOnly()).toEqual([{ event: 'sign_up', method: 'demo', sign_up_source: 'mode_switch' }]);
+    expect(sentOnly()).toEqual([{ event: 'sign_up', method: 'demo', sign_up_source: 'empty_fridge' }]);
+  });
+  it('발표용 도구에서 로그인', async () => {
+    const { user } = renderApp('/');
+    await user.click(button('설정'));
+    await user.click(button(/② 닭다리살 2kg/));
+    await user.click(button('로그인하고 예시로 채우기'));
+    await login(user);
+    expect(sentOnly()).toEqual([{ event: 'sign_up', method: 'demo', sign_up_source: 'demo_tool' }]);
   });
   it('로그아웃했다가 다시 로그인하면 sign_up을 보내지 않는다 (REQ-139)', async () => {
     setMember({ joinedAt: null, loggedOut: true });
     const { user } = renderApp('/');
-    await user.click(button(/시연/));
-    await user.click(button('내 냉장고로 쓰기'));
-    await user.click(button('로그인하고 빈 냉장고로 시작'));
+    await user.click(button('로그인하고 내 냉장고 보기'));
     await login(user);
     expect(isMember()).toBe(true);
     expect(sentOnly()).toEqual([]);

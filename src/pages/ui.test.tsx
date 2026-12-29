@@ -1,8 +1,8 @@
 import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderApp } from '../test/render';
+import { login, renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
-import { KEYS, getBackupMeta, getDemo, getInventory, getLogs, getMode, setBackupMeta, setDemo, setInventory, setMember, setMode, setProfile } from '../lib/storage';
+import { KEYS, clearAll, getBackupMeta, getDemo, getInventory, getLogs, isMember, setBackupMeta, setDemo, setInventory, setProfile } from '../lib/storage';
 import { buildBackup } from '../services/backup';
 import { getDecisions, recordDecision, setDecisions } from '../services/decisions';
 import { session } from '../services/session';
@@ -10,13 +10,14 @@ import { STORAGE_ERROR_TEXT } from '../components/StorageErrorNotice';
 import { TIMEOUT_MS } from '../services/analyze';
 import { loadDraft, saveDraft, EMPTY_DRAFT } from '../services/draft';
 import { getScenario } from '../data/scenarios';
+import { logout, signIn } from '../services/membership';
 import { applyScenario } from '../services/scenario';
 import { lot, profile, TODAY } from '../test/fixtures';
 import { addDays } from '../lib/clock';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); signIn(); });
 afterEach(() => { vi.useRealTimers(); setNow(null); });
 
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 500); });
@@ -64,13 +65,13 @@ describe('셸 (REQ-001, REQ-005)', () => {
   });
 });
 
-describe('시연 패널 (REQ-003, REQ-004)', () => {
+describe('발표용 도구 (REQ-003, REQ-004)', () => {
   it('예시 데이터 채우기: 덮어쓰기 안내 후 ② 입력 · 재고가 채워짐', async () => {
     setInventory([lot('onion', 100, 2)]);
     const { user } = renderApp('/');
-    await user.click(screen.getByRole('button', { name: '시연' }));
+    await user.click(screen.getByRole('button', { name: '설정' }));
     await user.click(screen.getByRole('button', { name: /② 닭다리살 2kg/ }));
-    expect(screen.getByText(/지금 재고가 예시 데이터로 바뀌어요/)).toBeInTheDocument();
+    expect(screen.getByText(/직접 넣은 재고도 지워지고 되돌릴 수 없어요/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '예시로 채우기' }));
     expect(screen.getByLabelText('재료')).toHaveValue('닭다리살');
     expect(screen.getByRole('button', { name: '2kg · 15,900원' })).toHaveAttribute('aria-pressed', 'true');
@@ -82,7 +83,7 @@ describe('시연 패널 (REQ-003, REQ-004)', () => {
   it('오류 체험 토글 · 체험 중 표시 · 저장 유지 · 초기화', async () => {
     setInventory([lot('onion', 100, 2)]);
     const { user } = renderApp('/');
-    await user.click(screen.getByRole('button', { name: '시연' }));
+    await user.click(screen.getByRole('button', { name: '설정' }));
     await user.click(screen.getByRole('radio', { name: '서버 오류' }));
     await user.click(screen.getByRole('switch', { name: /오류 Fallback 체험/ }));
     expect(screen.getByText('오류 체험 중: 서버 오류')).toBeInTheDocument();
@@ -90,57 +91,40 @@ describe('시연 패널 (REQ-003, REQ-004)', () => {
     await user.click(screen.getByRole('button', { name: '처음 상태로 되돌리기' }));
     await user.click(screen.getByRole('button', { name: '되돌리기' }));
     expect(getDemo().failureEnabled).toBe(false);
-    expect(getInventory().some((l) => l.id === 'seed-egg')).toBe(true);
+    expect(isMember()).toBe(false);
+    expect(screen.getByRole('button', { name: '로그인하고 내 냉장고 보기' })).toBeInTheDocument();
+    signIn();
+    expect(getInventory()).toHaveLength(8);
+  });
+  it('로그인 전 예시 채우기: 로그인을 취소하면 그대로, 로그인하면 채운다', async () => {
+    clearAll();
+    const { user } = renderApp('/');
+    await user.click(screen.getByRole('button', { name: '설정' }));
+    await user.click(screen.getByRole('button', { name: /② 닭다리살 2kg/ }));
+    await user.click(screen.getByRole('button', { name: '로그인하고 예시로 채우기' }));
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(isMember()).toBe(false);
+    expect(getInventory()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: '로그인하고 예시로 채우기' }));
+    await login(user);
+    expect(getInventory()).toHaveLength(8);
+    expect(screen.getByLabelText('재료')).toHaveValue('닭다리살');
   });
 });
 
-describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
-  beforeEach(() => { setMember({ joinedAt: TODAY }); });
-  const openPanel = async (user: ReturnType<typeof renderApp>['user'], name = '시연') =>
+describe('데이터 백업 (REQ-102 ~ REQ-104)', () => {
+  const openPanel = async (user: ReturnType<typeof renderApp>['user'], name = '설정') =>
     user.click(screen.getByRole('button', { name }));
   const backupFile = (v: unknown, name = 'loop-backup.json') => new File([JSON.stringify(v)], name, { type: 'application/json' });
 
-  it('빈 냉장고로 시작 → 빈 냉장고 · 이번 주 0회 · 설정 버튼 · 유지', async () => {
-    recordDecision('r1', 'egg', 'skip');
-    const { user } = renderApp('/fridge');
-    await openPanel(user);
-    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
-    await user.click(screen.getByRole('button', { name: '빈 냉장고로 시작' }));
-    expect(screen.getByRole('dialog', { name: '설정' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '닫기' }));
-    expect(screen.getByText('냉장고가 비어 있어요')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '설정' })).toBeInTheDocument();
-    expect(localStorage.getItem(KEYS.mode)).toBe('"real"');
-  });
-
-  it('지금 데이터 그대로 쓰기 · 전환 취소', async () => {
-    setInventory([lot('egg', 10, 3), lot('milk', 1000, 2), lot('tofu', 1, 1)]);
+  it('로그인 전: 내려받기와 권유가 없고 모드 구역도 없다', async () => {
+    logout();
     const { user } = renderApp('/');
     await openPanel(user);
-    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
-    await user.click(screen.getByRole('button', { name: '취소' }));
-    expect(getMode()).toBe('demo');
-    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
-    await user.click(screen.getByRole('button', { name: '지금 데이터 그대로 쓰기' }));
-    expect(getMode()).toBe('real');
-    expect(getInventory()).toHaveLength(3);
-  });
-
-  it('내 냉장고 모드: 시연 도구 숨김 · 오류 체험 띠 없음 · 시연 모드로 바꿔도 데이터 유지', async () => {
-    setInventory([lot('egg', 10, 3)]);
-    setDemo({ failureEnabled: true, failureType: 'timeout' });
-    setMode('real');
-    const { user } = renderApp('/');
-    expect(screen.queryByText(/오류 체험 중/)).toBeNull();
-    await openPanel(user, '설정');
-    expect(screen.queryByRole('heading', { name: '예시 데이터 채우기' })).toBeNull();
-    expect(screen.queryByRole('switch', { name: /오류 Fallback 체험/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: '처음 상태로 되돌리기' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: '시연 모드로 바꾸기' }));
-    expect(screen.getByText(/시연 도구가 내 데이터를 바꿀 수 있어요/)).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: '시연 모드로 바꾸기' }).at(-1)!);
-    expect(getMode()).toBe('demo');
-    expect(getInventory()).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '백업 파일 내려받기' })).toBeNull();
+    expect(screen.getByRole('button', { name: '백업 파일 불러오기' })).toBeInTheDocument();
+    expect(screen.queryByText(/마지막 백업|시연 모드|내 냉장고 모드|내 냉장고로 쓰기/)).toBeNull();
+    expect(screen.getByRole('switch', { name: /오류 Fallback 체험/ })).toBeInTheDocument();
   });
 
   it('내려받기: 파일 이름 · 내용 · 마지막 백업 오늘', async () => {
@@ -178,7 +162,6 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
     await user.upload(input, backupFile(backup));
     await user.click(await screen.findByRole('button', { name: '파일 내용으로 바꾸기' }));
     expect(getInventory()).toHaveLength(3);
-    expect(getMode()).toBe('real');
     expect(screen.getByText('백업을 불러왔어요')).toBeInTheDocument();
   });
 
@@ -196,12 +179,10 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
     await user.upload(input, backupFile({ ...good, schemaVersion: 2 }));
     expect(await screen.findByText('더 새 버전의 살까말까에서 만든 파일이에요')).toBeInTheDocument();
     expect(getInventory()).toHaveLength(1);
-    expect(getMode()).toBe('demo');
   });
 
   it('백업 권유 · 보관 요청 결과', async () => {
     setInventory([lot('egg', 10, 3)]);
-    setMode('real');
     setBackupMeta({ lastExportAt: new Date(Date.parse(`${TODAY}T03:00:00Z`) - 8 * 86_400_000).toISOString(), persist: 'granted' });
     const { user } = renderApp('/');
     await openPanel(user, '설정');
@@ -210,15 +191,12 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
     expect(screen.getByText('브라우저가 데이터를 지우지 않도록 요청했어요')).toBeInTheDocument();
   });
 
-  it('보관 요청: 내 냉장고 모드로 바꿀 때 persist를 부른다', async () => {
+  it('보관 요청: 처음 로그인할 때 한 번만 부른다', async () => {
     const persist = vi.fn().mockResolvedValue(true);
     Object.defineProperty(navigator, 'storage', { value: { persist }, configurable: true });
-    const { user } = renderApp('/');
-    await openPanel(user);
-    await user.click(screen.getByRole('button', { name: '내 냉장고로 쓰기' }));
-    await user.click(screen.getByRole('button', { name: '빈 냉장고로 시작' }));
+    clearAll();
+    await act(async () => { signIn(); logout(); signIn(); });
     expect(persist).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('브라우저가 데이터를 지우지 않도록 요청했어요')).toBeInTheDocument();
     expect(getBackupMeta().persist).toBe('granted');
     Object.defineProperty(navigator, 'storage', { value: undefined, configurable: true });
   });
@@ -361,7 +339,6 @@ describe('입력 (REQ-030 ~ REQ-033)', () => {
 });
 
 describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
-  beforeEach(() => { setMember({ joinedAt: TODAY }); });
   it('취소하면 입력 화면에 값이 그대로', async () => {
     fillScenario('chicken');
     const { user } = renderApp('/simulate');
@@ -498,16 +475,17 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
       expect(localStorage.getItem(KEYS.draft)).toBe(draft);
     }
   });
-  it('담기 시트를 닫고 안 사기 확인 → 기록 1건 · 토스트 · 빈 입력 화면 (REQ-042 · REQ-030)', async () => {
+  it('담기 시트를 닫고 안 사기 확인 → 기록 1건 · 안내 없음 · 빈 입력 화면 (REQ-042 · REQ-030)', async () => {
     const user = await openResult();
     const before = getInventory();
     await user.click(screen.getByRole('button', { name: '샀어요' }));
     await user.click(screen.getByRole('button', { name: '닫기' }));
     await user.click(screen.getByRole('button', { name: '안 살게요' }));
+    expect(screen.getByText('안 사면 입력한 내용은 지워져요.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '네, 안 살게요' }));
     expect(getDecisions()).toMatchObject([{ ingredientId: 'onion', choice: 'skip' }]);
     expect(getInventory()).toEqual(before);
-    expect(screen.getByText('안 사기로 기록했어요')).toBeInTheDocument();
+    expect(screen.queryByText(/기록했어요/)).toBeNull();
     expect(screen.getByRole('button', { name: '분석하기' })).toBeInTheDocument();
     expect(loadDraft()).toEqual(EMPTY_DRAFT);
     expect(session.shown).toBeNull();

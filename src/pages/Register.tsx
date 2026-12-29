@@ -7,8 +7,7 @@ import { ExpiryLine } from '../components/ExpiryLine';
 import { Header } from '../components/Header';
 import { CheckIcon, SmallSearchIcon } from '../components/Icons';
 import { IngredientIcon } from '../components/IngredientIcon';
-import { KEEP_TEXT, LoginNotice } from '../components/LoginNotice';
-import { LoginSheet } from '../components/LoginSheet';
+import { KEEP_TEXT, LoginSheet } from '../components/LoginSheet';
 import { useToast } from '../components/Toast';
 import { findExactIngredient, getIngredient } from '../data/ingredients';
 import {
@@ -19,8 +18,8 @@ import {
 import { today } from '../lib/clock';
 import { newId } from '../lib/ids';
 import { eulReul } from '../lib/josa';
-import { getInventory, getMode, setInventory, useStored } from '../lib/storage';
-import { isFirstLogin, isMember, joinAndAdd } from '../services/membership';
+import { getInventory, isMember, setInventory, useStored } from '../lib/storage';
+import { isFirstLogin, signIn } from '../services/membership';
 import { clearRegisterDraft, loadRegisterDraft, saveRegisterDraft } from '../services/registerDraft';
 import { suggest } from './SimulateInput';
 
@@ -35,7 +34,6 @@ function monthDay(date: string): string {
 export function Register() {
   const navigate = useNavigate();
   const toast = useToast();
-  const real = useStored(getMode) === 'real';
   const member = useStored(isMember);
   const t = today();
   const [draft, setDraft] = useState<RegisterDraft>(() => loadRegisterDraft(t));
@@ -94,7 +92,7 @@ export function Register() {
     setSheet('join');
     const first = isFirstLogin();
     const lots = toLots(draft, () => newId('lot'));
-    if (!lots || !joinAndAdd(lots)) return;
+    if (!lots || !signIn({ lots })) return;
     track('inventory_add', { add_source: 'register', ...lotsParams(lots) });
     if (first) track('sign_up', { method: 'demo', sign_up_source: 'register' });
     finish(lots.length);
@@ -167,12 +165,10 @@ export function Register() {
             {count === 0 ? (
               <div className="stack reg-empty">
                 <p className="empty">아직 담은 재료가 없어요. 위에서 검색하거나 자주 사는 재료를 눌러 담아 보세요.</p>
-                {!real && (
-                  <button type="button" className="btn btn-secondary btn-sm" style={{ alignSelf: 'center' }}
-                    onClick={() => apply((d) => addOrBump(addOrBump(d, 'onion', newId('item')), 'potato', newId('item')))}>
-                    예시 채우기
-                  </button>
-                )}
+                <button type="button" className="btn btn-secondary btn-sm" style={{ alignSelf: 'center' }}
+                  onClick={() => apply((d) => addOrBump(addOrBump(d, 'onion', newId('item')), 'potato', newId('item')))}>
+                  예시 채우기
+                </button>
               </div>
             ) : (
               <ul className="reg-list" aria-label="담을 재료">
@@ -231,7 +227,6 @@ export function Register() {
       {sheet === 'join' && (
         <BottomSheet title="로그인하고 냉장고에 담을까요?" onClose={() => setSheet(null)}>
           <p className="sheet-text">{KEEP_TEXT}</p>
-          <LoginNotice />
           <div className="lot-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setSheet(null)}>취소</button>
             <button type="button" className="btn btn-primary" onClick={() => setSheet('login')}>로그인하고 담기</button>

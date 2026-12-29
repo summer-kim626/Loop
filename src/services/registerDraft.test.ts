@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addOrBump, emptyDraft, setQuantity, toLots } from '../domain/registration';
-import { KEYS, clearAll, setMode } from '../lib/storage';
+import { KEYS, clearAll } from '../lib/storage';
 import { clearRegisterDraft, loadRegisterDraft, saveRegisterDraft } from './registerDraft';
 
 const T = '2026-12-15';
@@ -34,12 +34,6 @@ describe('작성 중 목록 저장 (REQ-127 · design D7)', () => {
   it('[처음 상태로 되돌리기](clearAll) 후 비어 있다', () => {
     saveRegisterDraft(addOrBump(emptyDraft(T), 'tofu', 'a'));
     clearAll();
-    expect(loadRegisterDraft(T).items).toEqual([]);
-  });
-
-  it('모드를 바꾸면 비어 있다', () => {
-    saveRegisterDraft(addOrBump(emptyDraft(T), 'tofu', 'a'));
-    setMode('real');
     expect(loadRegisterDraft(T).items).toEqual([]);
   });
 

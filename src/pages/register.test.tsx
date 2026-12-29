@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../test/render';
 import { setNow } from '../lib/clock';
-import { getInventory, getLogs, setInventory, setMember, setMode } from '../lib/storage';
+import { getInventory, getLogs, setInventory, setMember } from '../lib/storage';
 import { STORAGE_ERROR_TEXT } from '../components/StorageErrorNotice';
 import { lot } from '../test/fixtures';
 import { loadRegisterDraft } from '../services/registerDraft';
@@ -10,7 +10,7 @@ import { loadRegisterDraft } from '../services/registerDraft';
 /** 재고 등록 스펙 시나리오의 "오늘" */
 const T = '2026-12-15';
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${T}T03:00:00Z`)); setMember({ joinedAt: T }); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${T}T03:00:00Z`)); setMember({ joinedAt: T, seeded: true }); });
 afterEach(() => { vi.useRealTimers(); setNow(null); vi.restoreAllMocks(); });
 
 const nav = () => within(screen.getByRole('navigation', { name: '주 메뉴' }));
@@ -30,7 +30,6 @@ describe('재고 등록 진입 (REQ-120 · tasks 4.2)', () => {
   });
 
   it('빈 냉장고 → [재료 직접 담기]가 먼저, [사기 전 확인하러 가기]도 남는다', async () => {
-    setMode('real');
     const { user } = renderApp('/fridge');
     const buttons = within(screen.getByRole('main')).getAllByRole('button').map((b) => b.textContent?.trim());
     expect(buttons.indexOf('재료 직접 담기')).toBeLessThan(buttons.indexOf('사기 전 확인하러 가기'));
@@ -48,7 +47,7 @@ describe('빈 목록 · 예시 채우기 (REQ-127)', () => {
     expect(screen.getByText('담을 재료를 골라 주세요')).toBeInTheDocument();
   });
 
-  it('시연 모드 [예시 채우기] → 양파 1망 · 감자 1봉', async () => {
+  it('[예시 채우기] → 양파 1망 · 감자 1봉', async () => {
     const { user } = renderApp('/fridge/add');
     await user.click(screen.getByRole('button', { name: '예시 채우기' }));
     expect(list().getAllByRole('listitem')).toHaveLength(2);
@@ -58,11 +57,6 @@ describe('빈 목록 · 예시 채우기 (REQ-127)', () => {
     expect(cta()).toHaveTextContent('냉장고에 담기 (2개)');
   });
 
-  it('내 냉장고 모드에는 [예시 채우기]가 없다', () => {
-    setMode('real');
-    renderApp('/fridge/add');
-    expect(screen.queryByRole('button', { name: '예시 채우기' })).not.toBeInTheDocument();
-  });
 });
 
 describe('검색 · 자주 사는 재료 (REQ-121 · REQ-122)', () => {
@@ -141,7 +135,6 @@ describe('담을 목록 항목 (REQ-123 · REQ-124 · REQ-125)', () => {
   });
 
   it('담은 뒤 상세에서 기한을 고치면 "예상"이 사라진다', async () => {
-    setMode('real');
     const { user } = renderApp('/fridge/add');
     await user.click(freq('두부'));
     await user.click(cta());
@@ -169,7 +162,6 @@ describe('담을 목록 항목 (REQ-123 · REQ-124 · REQ-125)', () => {
 
 describe('냉장고에 담기 · 나가기 · 저장 실패 (REQ-126 · REQ-127)', () => {
   it('담기 → 구매 건 추가 · 냉장고 화면 · 안내, 소비 기록은 그대로', async () => {
-    setMode('real');
     setInventory([{ ...lot('egg', 10, 2), id: 'old-egg' }]);
     const logsBefore = getLogs();
     const { user } = renderApp('/fridge/add');
@@ -214,7 +206,6 @@ describe('냉장고에 담기 · 나가기 · 저장 실패 (REQ-126 · REQ-127)
   });
 
   it('저장 실패 → 화면 유지 · 목록 유지 · 저장 실패 안내, 재고는 그대로', async () => {
-    setMode('real');
     const { user } = renderApp('/fridge/add');
     await user.click(freq('두부'));
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
@@ -228,7 +219,6 @@ describe('냉장고에 담기 · 나가기 · 저장 실패 (REQ-126 · REQ-127)
 
 describe('실사용 흐름 (tasks 5.2)', () => {
   it('내 냉장고 빈 상태 → 계란 30개 담기 → 사기 전 확인에 보유 안내', async () => {
-    setMode('real');
     const { user } = renderApp('/fridge');
     await user.click(screen.getByRole('button', { name: '재료 직접 담기' }));
     await user.click(freq('계란'));

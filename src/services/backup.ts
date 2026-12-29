@@ -1,9 +1,8 @@
 import { now, today } from '../lib/clock';
 import {
-  getBackupMeta, getInventory, getLogs, getProfile, isInventory, isLogs, isProfile,
-  setBackupMeta, setInventory, setLogs, setMode, setProfile,
+  getBackupMeta, getInventory, getLogs, getMember, getProfile, isInventory, isLogs, isProfile,
+  setBackupMeta, setInventory, setLogs, setMember, setProfile,
 } from '../lib/storage';
-import { seedProfile } from '../data/scenarios';
 import type { ConsumptionLog, InventoryLot, Profile } from '../data/types';
 import { getDecisions, isDecisionRecords, setDecisions, type DecisionRecord } from './decisions';
 import { clearDraft } from './draft';
@@ -36,7 +35,7 @@ export const BACKUP_ERROR_TEXT: Record<BackupError, string> = {
 
 export type ParsedBackup = { ok: true; backup: BackupFile } | { ok: false; error: BackupError };
 
-/** 입력 초안 · 시연 설정 · 연속 실패 횟수 · 모드는 넣지 않는다 */
+/** 입력 초안 · 시연 설정 · 연속 실패 횟수 · 로그인 상태는 넣지 않는다 */
 export function buildBackup(): BackupFile {
   return {
     app: 'loop',
@@ -77,7 +76,7 @@ export function exportedDate(b: BackupFile): string {
   return Number.isNaN(ms) ? '날짜 모름' : new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 }
 
-/** 검증을 통과한 백업만 받는다. 네 데이터를 통째로 바꾸고 내 냉장고 모드로 (REQ-103) */
+/** 검증을 통과한 백업만 받는다. 로그인한 뒤에 부르며, demo 계정의 네 데이터를 통째로 바꾸고 예시는 합치지 않는다 (REQ-103) */
 export function applyBackup(b: BackupFile): void {
   setInventory(b.data.inventory);
   setProfile(b.data.profile);
@@ -85,17 +84,7 @@ export function applyBackup(b: BackupFile): void {
   setDecisions(b.data.decisions);
   clearDraft();
   setBackupMeta({ ...getBackupMeta(), lastImportAt: new Date(now()).toISOString() });
-  setMode('real');
-}
-
-/** 시연 → 내 냉장고 [빈 냉장고로 시작] (REQ-100) */
-export function startEmpty(): void {
-  setInventory([]);
-  setLogs([]);
-  setDecisions([]);
-  setProfile(seedProfile());
-  clearDraft();
-  setMode('real');
+  setMember({ ...getMember(), seeded: true });
 }
 
 /** 파일로 내려받기. 네트워크 요청 없음 (REQ-102) */
@@ -127,11 +116,11 @@ export function lastExportLabel(days: number | null): string {
 }
 
 /** 백업 권유 조건 (design D7) */
-export function shouldSuggestBackup(real: boolean, lotCount: number, days: number | null): boolean {
-  return real && lotCount > 0 && (days === null || days > BACKUP_STALE_DAYS);
+export function shouldSuggestBackup(member: boolean, lotCount: number, days: number | null): boolean {
+  return member && lotCount > 0 && (days === null || days > BACKUP_STALE_DAYS);
 }
 
-/** 브라우저에 데이터 보관 요청 — 내 냉장고 모드가 될 때 한 번 (REQ-104) */
+/** 브라우저에 데이터 보관 요청 — 처음 로그인할 때 한 번 (REQ-104) */
 export async function requestPersist(): Promise<void> {
   const storage = typeof navigator !== 'undefined' ? navigator.storage : undefined;
   let persist: 'granted' | 'denied' | 'unsupported' = 'unsupported';

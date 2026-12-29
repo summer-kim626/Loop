@@ -4,9 +4,9 @@ import { Header } from '../components/Header';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { freshKinds } from '../domain/inventory';
 import { today } from '../lib/clock';
-import { getInventory, useStored } from '../lib/storage';
+import { getInventory, isMember, useStored } from '../lib/storage';
 import { getDecisions } from '../services/decisions';
-import { DEMO_ACCOUNT, isMember, logout } from '../services/membership';
+import { DEMO_ACCOUNT, logout } from '../services/membership';
 
 /** 마이페이지 (REQ-157). 로그아웃 상태로 열면 홈에서 로그인 팝업을 띄운다 (REQ-158) */
 export function My() {
@@ -23,7 +23,7 @@ export function My() {
   const onLogout = () => {
     leaving.current = true;
     // 저장하지 못하면 공통 저장 실패 안내가 대신 보인다
-    if (logout()) toast('로그아웃했어요. 재고와 기록은 이 기기에 남아 있어요');
+    if (logout()) toast('로그아웃했어요. 다시 로그인하면 내 냉장고가 돌아와요');
     navigate('/', { replace: true });
   };
 

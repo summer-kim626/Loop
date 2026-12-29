@@ -7,11 +7,12 @@ import { INGREDIENTS } from '../data/ingredients';
 import { RECIPE_ICONS } from '../data/recipeIcons';
 import { RECIPES } from '../data/recipes';
 import { setNow } from '../lib/clock';
-import { clearAll, setInventory, setProfile } from '../lib/storage';
-import { lot, profile, TODAY } from '../test/fixtures';
+import { clearAll, setInventory, setMember, setProfile } from '../lib/storage';
+import { signIn } from '../services/membership';
+import { asMember, lot, profile, TODAY } from '../test/fixtures';
 import { renderApp } from '../test/render';
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); asMember(); });
 afterEach(() => { act(() => clearAll()); vi.useRealTimers(); setNow(null); });
 
 const cards = () => within(screen.getByRole('list', { name: '레시피 목록' })).getAllByRole('listitem');
@@ -20,6 +21,7 @@ const isReady = (li: HTMLElement) => within(li).getByRole('button').classList.co
 
 describe('레시피 화면 (REQ-159 · REQ-160)', () => {
   it('로그인 없이 메뉴로 열고, 저장된 레시피를 카드로 모두 보여 준다. 누르면 개발 중 안내', async () => {
+    setMember({ joinedAt: null });
     const { user } = renderApp('/');
     const tab = within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('button', { name: '레시피' });
     await user.click(tab);
@@ -27,6 +29,7 @@ describe('레시피 화면 (REQ-159 · REQ-160)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(tab).toHaveAttribute('aria-current', 'page');
     expect(cards()).toHaveLength(RECIPES.length);
+    expect(cards().some(isReady)).toBe(false);
     await user.click(within(card('김치찌개')).getByRole('button'));
     expect(screen.getByText('상세 화면 개발 중')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '레시피' })).toBeInTheDocument();
@@ -66,6 +69,8 @@ describe('재료 필터 (REQ-162)', () => {
   const checkbox = () => screen.getByRole('checkbox', { name: '모든 재료 포함' });
 
   it('하나라도 들어간 레시피가 기본이고, 다시 누르거나 [전체]를 누르면 풀린다', async () => {
+    setMember({ joinedAt: null });
+    signIn();
     const { user } = renderApp('/recipes');
     expect(chip('전체')).toHaveAttribute('aria-pressed', 'true');
     expect(checkbox()).not.toBeChecked();

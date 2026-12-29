@@ -3,11 +3,11 @@ import { resolve } from 'node:path';
 import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setNow } from '../lib/clock';
-import { clearAll, setInventory, setMode } from '../lib/storage';
-import { lot, TODAY } from '../test/fixtures';
-import { renderApp } from '../test/render';
+import { clearAll, setInventory, setMember } from '../lib/storage';
+import { asMember, lot, TODAY } from '../test/fixtures';
+import { login, renderApp } from '../test/render';
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); asMember(); });
 afterEach(() => { act(() => clearAll()); vi.useRealTimers(); setNow(null); });
 
 const region = (name: string) => within(screen.getByRole('region', { name }));
@@ -62,19 +62,30 @@ it('추천 레시피: 바로 가능한 것과 겹치지 않게 최대 4개, 누�
   setInventory([lot('egg', 20, 5), lot('green_onion', 300, 5)]);
   const { user } = renderApp('/');
   expect(names(RECIPES_TITLE)).toEqual(['계란말이']);
+  expect(screen.queryByRole('button', { name: '로그인하고 내 냉장고 보기' })).toBeNull();
   expect(names('추천 레시피')).toEqual(['양파 달걀볶음', '닭다리살 대파구이', '두부 계란부침', '시금치 계란볶음']);
   await user.click(region('추천 레시피').getByRole('button', { name: /두부 계란부침/ }));
   expect(screen.getByText('상세 화면 개발 중')).toBeInTheDocument();
 });
 
 it('빈 냉장고: 안내 카드와 추천 레시피, [재료 담기] → 재고 등록 (REQ-165 · REQ-166)', async () => {
-  setMode('real');
-  setInventory([]);
   const { user } = renderApp('/');
   expect(screen.getByText('냉장고에 재료를 담으면 만들 수 있는 레시피를 알려 드려요')).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: '냉장고 재고' })).toBeNull();
   expect(screen.queryByRole('region', { name: RECIPES_TITLE })).toBeNull();
+  expect(screen.queryByRole('button', { name: '로그인하고 내 냉장고 보기' })).toBeNull();
   expect(names('추천 레시피')).toEqual(['양파 달걀볶음', '양파 감자조림', '제육볶음', '양파 카레']);
   await user.click(screen.getByRole('button', { name: '재료 담기' }));
   expect(screen.getByText('재고 등록', { selector: '.header-title' })).toBeInTheDocument();
+});
+
+it('로그인 전: 재고 없이 로그인 버튼, 로그인하면 홈에 예시 재고와 레시피 (REQ-168 · REQ-170)', async () => {
+  setMember({ joinedAt: null });
+  const { user } = renderApp('/');
+  expect(screen.queryByRole('button', { name: '재료 담기' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: '로그인하고 내 냉장고 보기' }));
+  await login(user);
+  expect(names('냉장고 재고')).toHaveLength(8);
+  expect(screen.getByRole('region', { name: RECIPES_TITLE })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

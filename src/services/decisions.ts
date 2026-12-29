@@ -1,6 +1,6 @@
 import { today } from '../lib/clock';
 import { newId } from '../lib/ids';
-import { KEYS, isRealMode, read, write } from '../lib/storage';
+import { KEYS, isMember, read, write } from '../lib/storage';
 
 /** 사용자의 결정: 샀어요 / 안 샀어요 (REQ-042) */
 export type Choice = 'buy' | 'skip';
@@ -32,12 +32,15 @@ export const isDecisionRecords = (v: unknown): v is DecisionRecord[] =>
 
 const EMPTY: DecisionRecord[] = [];
 
+/** 로그인 전 기록은 따로 둔다 (REQ-168) */
+const decisionsKey = () => (isMember() ? KEYS.decisions : KEYS.guestDecisions);
+
 export function getDecisions(): DecisionRecord[] {
-  return read(KEYS.decisions, isDecisionRecords, () => EMPTY, isRealMode());
+  return read(decisionsKey(), isDecisionRecords, () => EMPTY, true);
 }
 
-export function setDecisions(list: DecisionRecord[]): void {
-  write(KEYS.decisions, list);
+export function setDecisions(list: DecisionRecord[]): boolean {
+  return write(decisionsKey(), list);
 }
 
 /** 같은 결과(resultId)의 기록은 덮어쓴다 (REQ-042) */
@@ -47,5 +50,5 @@ export function recordDecision(resultId: string, ingredientId: string | null, ch
   const rec: DecisionRecord = {
     id: existing?.id ?? newId('dec'), resultId, date: today(), ingredientId, choice,
   };
-  write(KEYS.decisions, existing ? list.map((r) => (r.resultId === resultId ? rec : r)) : [...list, rec]);
+  setDecisions(existing ? list.map((r) => (r.resultId === resultId ? rec : r)) : [...list, rec]);
 }

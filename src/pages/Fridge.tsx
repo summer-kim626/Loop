@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { LotCard } from '../components/LotCard';
+import { ViewFridgeLogin } from '../components/ViewFridgeLogin';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { filterCounts, freshKinds, matchesFilter, sortedLots, type InventoryFilter } from '../domain/inventory';
 import { today } from '../lib/clock';
-import { getInventory, useStored } from '../lib/storage';
+import { getInventory, isMember, useStored } from '../lib/storage';
 
 const FILTERS: { id: InventoryFilter; label: string; empty: string }[] = [
   { id: 'all', label: '전체', empty: '' },
@@ -13,10 +14,11 @@ const FILTERS: { id: InventoryFilter; label: string; empty: string }[] = [
   { id: 'expired', label: '기한 지남', empty: '기한이 지난 재료가 없어요' },
 ];
 
-/** 냉장고 재고 목록 (REQ-090 · REQ-091) */
+/** 냉장고 재고 목록 (REQ-090 · REQ-091 · REQ-170) */
 export function Fridge() {
   const navigate = useNavigate();
   const toast = useToast();
+  const member = useStored(isMember);
   const inventory = useStored(getInventory);
   const [filter, setFilter] = useState<InventoryFilter>('all');
   const t = today();
@@ -41,7 +43,13 @@ export function Fridge() {
           <div className="card empty-state">
             <p className="empty-title">냉장고가 비어 있어요</p>
             <p className="muted small">사기 전 확인 후 [샀어요, 냉장고에 담기]를 누르면 여기에 모여요.</p>
-            <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/fridge/add')}>
+            {!member && (
+              <>
+                <p className="small">로그인하면 내 냉장고를 볼 수 있어요</p>
+                <ViewFridgeLogin />
+              </>
+            )}
+            <button type="button" className={`btn ${member ? 'btn-primary' : 'btn-secondary'} btn-block`} onClick={() => navigate('/fridge/add')}>
               재료 직접 담기
             </button>
             <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/simulate')}>

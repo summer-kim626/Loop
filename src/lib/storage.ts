@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { today } from './clock';
-import { seedConsumptionLog, seedInventory, seedProfile } from '../data/scenarios';
+import { seedProfile } from '../data/scenarios';
 import type { ConsumptionLog, DemoSettings, InventoryLot, Profile } from '../data/types';
 
 export const KEYS = {
@@ -11,7 +10,11 @@ export const KEYS = {
   draft: 'loop:v1:draft',
   decisions: 'loop:v1:decisions',
   failStreak: 'loop:v1:fail-streak',
+  /** 이전 버전의 사용 모드. 앱을 열 때 한 번 읽고 지운다 (REQ-169) */
   mode: 'loop:v1:mode',
+  /** 로그인 전에 고친 한 끼 양과 결정 기록. 로그인하면 계정으로 옮긴다 (REQ-168) */
+  guestProfile: 'loop:v1:guest-profile',
+  guestDecisions: 'loop:v1:guest-decisions',
   backupMeta: 'loop:v1:backup-meta',
   /** 재고 등록 화면의 작성 중 목록 (inventory-registration design D7) */
   registerDraft: 'loop:v1:register-draft',
@@ -19,7 +22,7 @@ export const KEYS = {
   member: 'loop:v1:member',
 } as const;
 
-/** 내 냉장고 모드에서 손상된 저장값을 옮겨 두는 키 접두사 (data-backup design D2) */
+/** 손상된 저장값을 옮겨 두는 키 접두사 (data-backup design D2) */
 export const CORRUPT_PREFIX = 'loop:v1:corrupt:';
 
 type Key = (typeof KEYS)[keyof typeof KEYS];
@@ -154,28 +157,22 @@ export function isDemo(v: unknown): v is DemoSettings {
   return isObj(v) && typeof v.failureEnabled === 'boolean' && ['timeout', 'parse', 'unknown_ingredient', 'server'].includes(v.failureType as string);
 }
 
-/* ---------- 사용 모드 (REQ-100 · data-backup design D1) ---------- */
-export type AppMode = 'demo' | 'real';
-const isMode = (v: unknown): v is AppMode => v === 'demo' || v === 'real';
-export const getMode = (): AppMode => read(KEYS.mode, isMode, () => 'demo' as AppMode);
-/** 모드를 바꾸면 재고 등록 작성 중 목록은 지운다 (REQ-127 · design D7) */
-export const setMode = (v: AppMode) => {
-  remove(KEYS.registerDraft);
-  write(KEYS.mode, v);
-};
-export const isRealMode = () => getMode() === 'real';
-
 /* ---------- 시연용 로그인 (REQ-139 · add-demo-login design D1) ---------- */
 export interface Member {
   /** 값이 있으면 로그인 상태. 이전 버전의 시연용 가입일도 그대로 쓴다 */
   joinedAt: string | null;
   /** 로그아웃한 적이 있는 기기 — 다시 로그인할 때 sign_up을 보내지 않는다 */
   loggedOut?: true;
+  /** 예시 데이터를 넣었거나 이전 재고와 합친 기기 — 다시 넣지 않는다 (REQ-167 · REQ-169) */
+  seeded?: true;
+  /** 이전 버전에서 내 냉장고 모드를 쓰던 기기 — 저장된 재고를 유지한다 (REQ-169) */
+  own?: true;
 }
 const isMemberValue = (v: unknown): v is Member => isObj(v) && (v.joinedAt === null || isStr(v.joinedAt));
 const GUEST: Member = { joinedAt: null };
 export const getMember = () => read(KEYS.member, isMemberValue, () => GUEST);
 export const setMember = (v: Member) => write(KEYS.member, v);
+export const isMember = (): boolean => getMember().joinedAt !== null;
 
 export interface BackupMeta {
   lastExportAt?: string;
@@ -187,21 +184,16 @@ const EMPTY_META: BackupMeta = {};
 export const getBackupMeta = () => read(KEYS.backupMeta, isMeta, () => EMPTY_META);
 export const setBackupMeta = (v: BackupMeta) => write(KEYS.backupMeta, v);
 
-/* ---------- 도메인별 접근자 — 내 냉장고 모드는 mock을 채우지 않는다 (REQ-101 · D2) ---------- */
+/* ---------- 도메인별 접근자 — 로그인하지 않으면 재고와 이력이 없다 (REQ-168 · design D1) ---------- */
 const NO_LOTS: InventoryLot[] = [];
 const NO_LOGS: ConsumptionLog[] = [];
-export const getInventory = () => {
-  const real = isRealMode();
-  return read(KEYS.inventory, isInventory, () => (real ? NO_LOTS : seedInventory(today())), real);
-};
+export const getInventory = () => (isMember() ? read(KEYS.inventory, isInventory, () => NO_LOTS, true) : NO_LOTS);
 export const setInventory = (v: InventoryLot[]) => write(KEYS.inventory, v);
-export const getProfile = () => read(KEYS.profile, isProfile, () => seedProfile(), isRealMode());
-export const setProfile = (v: Profile) => write(KEYS.profile, v);
-export const getLogs = () => {
-  const real = isRealMode();
-  return read(KEYS.consumptionLog, isLogs, () => (real ? NO_LOGS : seedConsumptionLog(today())), real);
-};
+export const getLogs = () => (isMember() ? read(KEYS.consumptionLog, isLogs, () => NO_LOGS, true) : NO_LOGS);
 export const setLogs = (v: ConsumptionLog[]) => write(KEYS.consumptionLog, v);
+const profileKey = () => (isMember() ? KEYS.profile : KEYS.guestProfile);
+export const getProfile = () => read(profileKey(), isProfile, () => seedProfile(), true);
+export const setProfile = (v: Profile) => write(profileKey(), v);
 export const DEFAULT_DEMO: DemoSettings = { failureEnabled: false, failureType: 'timeout' };
 export const getDemo = () => read(KEYS.demo, isDemo, () => ({ ...DEFAULT_DEMO }));
 export const setDemo = (v: DemoSettings) => write(KEYS.demo, v);

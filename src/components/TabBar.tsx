@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { track } from '../analytics/events';
-import { isFirstLogin, isMember, loginOnly } from '../services/membership';
-import { useStored } from '../lib/storage';
+import { isFirstLogin, signIn } from '../services/membership';
+import { isMember, useStored } from '../lib/storage';
 import { CheckCartIcon, FridgeIcon, HomeIcon, RecipeIcon, UserIcon } from './Icons';
-import { LoginNotice } from './LoginNotice';
 import { LoginSheet } from './LoginSheet';
 import { LogoLink } from './LogoLink';
 
@@ -40,7 +39,7 @@ export function TabBar() {
   const onLogin = () => {
     const first = isFirstLogin();
     setLoginOpen(false);
-    if (!loginOnly()) return;
+    if (!signIn()) return;
     if (first) track('sign_up', { method: 'demo', sign_up_source: 'my_page' });
     navigate(MY_PATH);
   };
@@ -60,7 +59,7 @@ export function TabBar() {
         );
       })}
     </nav>
-    {loginOpen && <LoginSheet notice={<LoginNotice />} onClose={() => setLoginOpen(false)} onSuccess={onLogin} />}
+    {loginOpen && <LoginSheet onClose={() => setLoginOpen(false)} onSuccess={onLogin} />}
     </>
   );
 }

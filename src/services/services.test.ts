@@ -7,7 +7,7 @@ import { validateDraft } from './validation';
 import { EMPTY_DRAFT } from './draft';
 import { KEYS, setDemo } from '../lib/storage';
 import { setNow } from '../lib/clock';
-import { inputFor, TODAY } from '../test/fixtures';
+import { asMember, inputFor, TODAY } from '../test/fixtures';
 
 const NOON_KST = Date.parse(`${TODAY}T03:00:00Z`);
 
@@ -106,6 +106,7 @@ describe('candidates · decisions · validation', () => {
   });
   it('판정이 든 이전 기록도 지우지 않고 읽는다 (REQ-042)', () => {
     const old = (id: string, choice: string) => ({ id, resultId: id, date: TODAY, ingredientId: 'egg', systemVerdict: 'reduce', choice });
+    asMember();
     const list = [old('a', 'reduce'), old('b', 'buy')];
     localStorage.setItem(KEYS.decisions, JSON.stringify(list));
     expect(getDecisions()).toEqual(list);

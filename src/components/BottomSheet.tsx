@@ -4,10 +4,9 @@ interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  dashed?: boolean;
 }
 
-export function BottomSheet({ title, onClose, children, dashed }: Props) {
+export function BottomSheet({ title, onClose, children }: Props) {
   const id = useId();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -16,7 +15,7 @@ export function BottomSheet({ title, onClose, children, dashed }: Props) {
   }, [onClose]);
   return (
     <div className="scrim" onClick={onClose}>
-      <div className={`sheet${dashed ? ' dashed' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={id}
         onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="row between">

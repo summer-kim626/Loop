@@ -1,56 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setNow } from '../lib/clock';
 import {
-  clearAll, CORRUPT_PREFIX, getInventory, getLogs, getMode, KEYS, onStorageError, setDemo, setInventory, setMode,
+  clearAll, getInventory, onStorageError, setDemo, setInventory,
 } from '../lib/storage';
-import { seedInventory } from '../data/scenarios';
-import { lot, inputFor, TODAY } from '../test/fixtures';
+import { asMember, lot, inputFor, TODAY } from '../test/fixtures';
 import { analyze, TIMEOUT_MS } from './analyze';
 import {
   applyBackup, BACKUP_VERSION, backupFileName, buildBackup, daysSinceExport, MAX_BACKUP_BYTES, parseBackup,
-  shouldSuggestBackup, startEmpty,
+  shouldSuggestBackup,
 } from './backup';
-import { getDecisions, recordDecision } from './decisions';
-import { EMPTY_DRAFT, loadDraft, saveDraft } from './draft';
+import { recordDecision } from './decisions';
+import { EMPTY_DRAFT, saveDraft } from './draft';
 
-beforeEach(() => setNow(Date.parse(`${TODAY}T03:00:00Z`)));
+beforeEach(() => { setNow(Date.parse(`${TODAY}T03:00:00Z`)); asMember(); });
 afterEach(() => { setNow(null); vi.restoreAllMocks(); });
 
 const text = (v: unknown) => JSON.stringify(v);
 const parse = (v: unknown) => { const t = text(v); return parseBackup(t, t.length); };
-
-describe('사용 모드 · 기본값 (REQ-100 · REQ-101 · design D1 · D2)', () => {
-  it('기본은 시연 모드이고 저장값이 없으면 시드', () => {
-    expect(getMode()).toBe('demo');
-    expect(getInventory().length).toBe(seedInventory(TODAY).length);
-  });
-  it('내 냉장고 모드 + 저장값 없음 → 빈 재고 · 빈 소비 이력', () => {
-    setMode('real');
-    expect(getInventory()).toEqual([]);
-    expect(getLogs()).toEqual([]);
-  });
-  it('내 냉장고 모드의 손상값은 corrupt 키에 한 번 옮겨 둔다', () => {
-    setMode('real');
-    localStorage.setItem(KEYS.inventory, '{broken');
-    expect(getInventory()).toEqual([]);
-    expect(localStorage.getItem(CORRUPT_PREFIX + KEYS.inventory)).toBe('{broken');
-  });
-  it('clearAll은 모드 · 백업 기록도 지운다', () => {
-    setMode('real');
-    clearAll();
-    expect(localStorage.getItem(KEYS.mode)).toBeNull();
-    expect(getMode()).toBe('demo');
-  });
-  it('빈 냉장고로 시작: 재고 · 소비 이력 · 결정 기록 · 초안 비움', () => {
-    recordDecision('r1', 'egg', 'skip');
-    saveDraft({ ...EMPTY_DRAFT, name: '계란' });
-    startEmpty();
-    expect(getMode()).toBe('real');
-    expect(getInventory()).toEqual([]);
-    expect(getDecisions()).toEqual([]);
-    expect(loadDraft().name).toBe('');
-  });
-});
 
 describe('저장 실패 안내 (REQ-104 · design D6)', () => {
   it('setItem 예외 → 실패 이벤트, 화면 값은 유지', () => {
@@ -66,15 +32,13 @@ describe('저장 실패 안내 (REQ-104 · design D6)', () => {
   });
 });
 
-describe('내 냉장고 모드의 오류 체험 무시 (REQ-101)', () => {
-  it('real + failureEnabled → 정상 결과', async () => {
+describe('오류 체험 (REQ-004)', () => {
+  it('로그인 상태에서도 고른 오류로 끝난다', async () => {
     vi.useFakeTimers();
     setDemo({ failureEnabled: true, failureType: 'server' });
-    setMode('real');
-    setInventory([lot('onion', 100, 5)]);
     const p = analyze(inputFor('onion'));
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS + 1000);
-    expect((await p).ok).toBe(true);
+    expect(await p).toMatchObject({ ok: false, error: 'server' });
     vi.useRealTimers();
   });
 });
@@ -112,18 +76,17 @@ describe('백업 만들기 · 읽기 (REQ-102 · REQ-103 · design D4 · D5)', (
     const broken = { ...b, data: { ...b.data, inventory: [{ ...lot('egg', 1, 1), quantityBase: undefined }] } };
     expect(parse(broken)).toEqual({ ok: false, error: 'corrupt' });
   });
-  it('적용: 재고가 파일 내용으로 바뀌고 내 냉장고 모드', () => {
+  it('적용: 재고가 파일 내용으로 바뀐다', () => {
     setInventory([lot('egg', 10, 3)]);
     const b = buildBackup();
     setInventory([lot('milk', 1000, 1), lot('tofu', 1, 1)]);
     applyBackup(b);
     expect(getInventory().map((l) => l.ingredientId)).toEqual(['egg']);
-    expect(getMode()).toBe('real');
   });
 });
 
 describe('백업 권유 (REQ-104 · design D7)', () => {
-  it('8일 전 → 권유, 재고 0 · 시연 모드 · 7일 이내 → 없음', () => {
+  it('8일 전 → 권유, 재고 0 · 로그아웃 상태 · 7일 이내 → 없음', () => {
     const at = (d: number) => ({ lastExportAt: new Date(Date.parse(`${TODAY}T03:00:00Z`) - d * 86_400_000).toISOString() });
     expect(daysSinceExport(at(8), TODAY)).toBe(8);
     expect(shouldSuggestBackup(true, 3, 8)).toBe(true);

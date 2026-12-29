@@ -7,8 +7,7 @@ import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
 import { InfoIcon } from '../components/Icons';
-import { KEEP_TEXT, LoginNotice } from '../components/LoginNotice';
-import { LoginSheet } from '../components/LoginSheet';
+import { KEEP_TEXT, LoginSheet } from '../components/LoginSheet';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
@@ -22,9 +21,9 @@ import { baseUnitLabel, formatBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
 import { recordDecision } from '../services/decisions';
 import { clearDraft } from '../services/draft';
-import { isFirstLogin, isMember, joinAndAdd } from '../services/membership';
+import { isFirstLogin, signIn } from '../services/membership';
 import { session, type ShownResult } from '../services/session';
-import { getInventory, getLogs, getProfile, setInventory, setProfile, useStored } from '../lib/storage';
+import { getInventory, getLogs, getProfile, isMember, setInventory, setProfile, useStored } from '../lib/storage';
 
 function recalc(input: SimulationInput) {
   const inventory = getInventory();
@@ -95,13 +94,12 @@ export function Result() {
     navigate('/simulate/analyzing');
   };
 
-  /** 안 사기 확정: 기록 · 초안 삭제 후 입력 화면으로 (REQ-042 · REQ-030) */
+  /** 안 사기 확정: 안내 없이 기록 · 초안 삭제 후 입력 화면으로 (REQ-042 · REQ-030) */
   const confirmSkip = () => {
     recordDecision(shown.resultId, r.ingredientId, 'skip');
     track('decision_complete', { choice: 'skip', ...what });
     clearDraft();
     session.shown = null;
-    toast('안 사기로 기록했어요');
     navigate('/simulate', { replace: true });
   };
 
@@ -126,7 +124,7 @@ export function Result() {
     if (member) {
       const saved = setInventory([...getInventory(), lot]);
       finishBuy('냉장고에 추가했어요', saved ? added : undefined);
-    } else if (joinAndAdd([lot])) {
+    } else if (signIn({ lots: [lot] })) {
       finishBuy('로그인하고 냉장고에 추가했어요', () => {
         added();
         if (first) track('sign_up', { method: 'demo', sign_up_source: 'result' });
@@ -270,7 +268,7 @@ export function Result() {
       )}
       {skipOpen && (
         <BottomSheet title={`${r.ingredientName} ${r.quantityLabel}, 안 살까요?`} onClose={() => cancelDecision('skip', 'close')}>
-          <p className="sheet-text">안 사기로 기록하고 입력한 내용은 지워요.</p>
+          <p className="sheet-text">안 사면 입력한 내용은 지워져요.</p>
           <div className="lot-actions">
             <button type="button" className="btn btn-ghost" onClick={() => cancelDecision('skip', 'cancel_button')}>취소</button>
             <button type="button" className="btn btn-primary" onClick={confirmSkip}>네, 안 살게요</button>
@@ -348,7 +346,6 @@ function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, member, o
         <ExpiryLine storage={storage} expiresAt={expiresAt} purchasedAt={t} />
         {freezeHint && <p className="field-hint">냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요</p>}
       </div>
-      {!member && <LoginNotice />}
       <button type="button" className="btn btn-primary btn-block" aria-disabled={!valid} disabled={!valid}
         onClick={() => (member ? add() : setLoginOpen(true))}>{member ? '추가하기' : '로그인하고 추가하기'}</button>
       <button type="button" className="btn btn-ghost btn-block" onClick={onSkipAdd}>추가 안 할게요</button>

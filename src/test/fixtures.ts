@@ -1,4 +1,5 @@
 import { addDays } from '../lib/clock';
+import { setMember } from '../lib/storage';
 import { seedConsumptionLog, seedInventory, seedProfile, getScenario, type ScenarioId } from '../data/scenarios';
 import type { InventoryLot, Profile } from '../data/types';
 import type { SimulationContext, SimulationInput } from '../domain/simulate';
@@ -28,3 +29,6 @@ export function lot(ingredientId: string, quantityBase: number, expiresInDays: n
 export function profile(patch: Partial<Profile> = {}): Profile {
   return { ...seedProfile(5), ...patch };
 }
+
+/** 예시를 이미 넣은 뒤 비운 것과 같은, 재고 없는 로그인 상태 */
+export const asMember = () => setMember({ joinedAt: TODAY, seeded: true });
