@@ -131,3 +131,8 @@ it('로그인 전 [+ 재료 담기]: 로그인 팝업, 취소하면 그대로, �
   await login(user);
   expect(screen.getByText('재고 등록', { selector: '.header-title' })).toBeInTheDocument();
 });
+
+it('로그인 창은 가운데 정렬된 구역 안에서 열려도 왼쪽 정렬이다 (REQ-155)', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8');
+  expect(css).toMatch(/\n\.sheet \{[^}]*text-align: left/);
+});
