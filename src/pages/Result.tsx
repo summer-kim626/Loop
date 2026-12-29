@@ -11,13 +11,13 @@ import { KEEP_TEXT, LoginSheet } from '../components/LoginSheet';
 import { ResultRecipeCard } from '../components/RecipeCard';
 import { useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
-import { STORAGE_LABEL, type InventoryLot, type Storage } from '../data/types';
+import { STORAGE_LABEL, type BaseUnit, type InventoryLot, type Storage } from '../data/types';
 import { QUESTIONS } from '../domain/answers';
 import { matchRecipes } from '../domain/recipes';
 import { simulate, type SimulationInput } from '../domain/simulate';
 import { mealsNowCalculator } from '../domain/recipes';
 import { addDays, today } from '../lib/clock';
-import { baseUnitLabel, formatBase, won } from '../lib/format';
+import { baseUnitLabel, formatBase, roundBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
 import { recordDecision } from '../services/decisions';
 import { clearDraft } from '../services/draft';
@@ -248,7 +248,7 @@ export function Result() {
       </div>
 
       {editOpen && (
-        <BasisSheet unit={unit} portion={Math.round(r.basis.portionBase)}
+        <BasisSheet baseUnit={ing.baseUnit} portion={r.basis.portionBase}
           onClose={() => setEditOpen(false)} onSave={applyBasis} />
       )}
       {skipOpen && (
@@ -287,22 +287,25 @@ function MealBlocks({ now, total }: { now: number; total: number }) {
   );
 }
 
-function BasisSheet({ unit, portion, onClose, onSave }: {
-  unit: string; portion: number; onClose: () => void; onSave: (portion: number) => void;
+/** 계산 기준 수정 시트. 고치지 않고 저장하면 반올림하기 전의 값을 그대로 쓴다 (REQ-043) */
+function BasisSheet({ baseUnit, portion, onClose, onSave }: {
+  baseUnit: BaseUnit; portion: number; onClose: () => void; onSave: (portion: number) => void;
 }) {
-  const [p, setP] = useState(String(portion));
+  const initial = String(roundBase(portion, baseUnit));
+  const min = baseUnit === 'ea' ? 0.1 : 1;
+  const [p, setP] = useState(initial);
   const pn = Number(p);
-  const pErr = !(pn >= 1) ? '1 이상으로 넣어 주세요' : null;
+  const pErr = !(pn >= min) ? `${min} 이상으로 넣어 주세요` : null;
   return (
     <BottomSheet title="계산 기준 수정" onClose={onClose}>
       <div className="field">
-        <label className="field-label" htmlFor="b-portion">1끼 사용량 ({unit})</label>
+        <label className="field-label" htmlFor="b-portion">1끼 사용량 ({baseUnitLabel(baseUnit)})</label>
         <input id="b-portion" className="input" inputMode="decimal" value={p} aria-invalid={pErr ? true : undefined}
           onChange={(e) => setP(e.target.value.replace(/[^\d.]/g, ''))} />
         {pErr && <p className="field-error">{pErr}</p>}
       </div>
       <button type="button" className="btn btn-primary btn-block" disabled={!!pErr}
-        aria-disabled={!!pErr} onClick={() => onSave(pn)}>저장하고 다시 계산</button>
+        aria-disabled={!!pErr} onClick={() => onSave(p === initial ? portion : roundBase(pn, baseUnit))}>저장하고 다시 계산</button>
     </BottomSheet>
   );
 }

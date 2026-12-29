@@ -425,6 +425,37 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     await user.click(screen.getByRole('button', { name: '저장하고 다시 계산' }));
     expect(screen.getByRole('heading', { level: 1, name: /5끼/ })).toBeInTheDocument();
   });
+  it.each([
+    ['tofu', '두부', '2', '개', '0.5', /4끼/],
+    ['chicken_thigh', '닭다리살', '1000', 'g', '166', /6끼/],
+  ] as const)('근거 수정: %s를 그대로 저장하면 끼니가 바뀌지 않는다 (REQ-043)', async (ingredientId, name, quantity, unit, value, meals) => {
+    saveDraft({ ...EMPTY_DRAFT, name, ingredientId, quantity, unit });
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    expect(screen.getByRole('heading', { level: 1, name: meals })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    expect(screen.getByLabelText(`1끼 사용량 (${unit})`)).toHaveValue(value);
+    await user.click(screen.getByRole('button', { name: '저장하고 다시 계산' }));
+    expect(screen.getByRole('heading', { level: 1, name: meals })).toBeInTheDocument();
+  });
+  it('근거 수정: 개수는 0.1부터 소수 첫째 자리까지 (REQ-043)', async () => {
+    saveDraft({ ...EMPTY_DRAFT, name: '두부', ingredientId: 'tofu', quantity: '3', unit: '개' });
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    const portion = screen.getByLabelText('1끼 사용량 (개)');
+    await user.clear(portion);
+    await user.type(portion, '0');
+    expect(screen.getByText('0.1 이상으로 넣어 주세요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '저장하고 다시 계산' })).toBeDisabled();
+    await user.clear(portion);
+    await user.type(portion, '0.25');
+    await user.click(screen.getByRole('button', { name: '저장하고 다시 계산' }));
+    expect(screen.getByRole('heading', { level: 1, name: /10끼/ })).toBeInTheDocument();
+    expect(screen.getByText('1끼 0.3개 기준')).toBeInTheDocument();
+  });
   it('한 끼보다 적은 양: 양파 50g → 0끼 안내 (REQ-041)', async () => {
     saveDraft({ ...EMPTY_DRAFT, name: '양파', ingredientId: 'onion', quantity: '50', unit: 'g' });
     const { user } = renderApp('/simulate');
