@@ -1,5 +1,6 @@
 import { KEYS, read, remove, write } from '../lib/storage';
-import type { InputUnit } from '../data/types';
+import type { Ingredient, InputUnit } from '../data/types';
+import { defaultUnit, supportedUnits } from '../domain/units';
 
 /** 입력 화면 폼 상태 (purchase-input design D1) */
 export interface PurchaseDraft {
@@ -10,6 +11,7 @@ export interface PurchaseDraft {
   price: string;
   compareSmallPack: boolean;
   smallPackTouched: boolean;
+  /** 화면 판단에 쓰지 않는다. 이전 초안과 형식을 맞추려고 남긴다 (improve-ingredient-autocomplete design D4) */
   selectedChip: string | null;
 }
 
@@ -37,4 +39,15 @@ export function clearDraft(): void {
 
 export function isDraftEmpty(d: PurchaseDraft): boolean {
   return !d.name.trim() && !d.quantity && !d.unit && !d.price;
+}
+
+/** 이름 입력 · 재료 선택에 맞춰 단위와 수량을 정한다 (REQ-153) */
+export function withIngredient(d: PurchaseDraft, name: string, ingredient: Ingredient | undefined): PurchaseDraft {
+  const next = { ...d, name, ingredientId: ingredient?.id ?? null };
+  if (next.ingredientId === d.ingredientId) return next;
+  if (!ingredient) return d.quantity === '' ? { ...next, unit: null } : next;
+  const unit = defaultUnit(ingredient);
+  if (d.quantity === '' || d.unit === null) return { ...next, unit };
+  // 500g이 500개가 되지 않게, 계산할 수 없는 단위면 수량을 비운다
+  return supportedUnits(ingredient).includes(d.unit) ? next : { ...next, unit, quantity: '' };
 }

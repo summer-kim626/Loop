@@ -1,4 +1,4 @@
-import { findExactIngredient, getIngredient } from '../data/ingredients';
+import { findIngredientByName, getIngredient } from '../data/ingredients';
 import type { BaseUnit, InputUnit } from '../data/types';
 import { toBase } from '../domain/units';
 import type { IngredientParams } from './events';
@@ -24,7 +24,7 @@ export function stockParams(ingredientId: string, quantityBase: number): Ingredi
 
 /** 사용자가 입력한 재료와 양에서. 재료 이름은 결과에 넣지 않는다 */
 export function inputParams(input: { ingredientId: string | null; name: string; quantity: number; unit: InputUnit }): IngredientParams {
-  const ing = getIngredient(input.ingredientId) ?? findExactIngredient(input.name);
+  const ing = getIngredient(input.ingredientId) ?? findIngredientByName(input.name);
   if (!ing) return { ingredient_category: 'unknown', quantity_range: 'unknown' };
   const c = toBase(ing, input.quantity, input.unit);
   return { ingredient_category: categoryOf(ing.id), quantity_range: c.ok ? rangeOf(c.quantityBase, ing.baseUnit) : 'unknown' };

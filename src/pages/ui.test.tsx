@@ -80,7 +80,8 @@ describe('시연 패널 (REQ-003, REQ-004)', () => {
     await user.click(screen.getByRole('button', { name: '예시로 채우기' }));
     expect(screen.getByLabelText('재료')).toHaveValue('닭다리살');
     expect(screen.getByRole('button', { name: '2kg · 15,900원' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByLabelText('수량')).toBeNull();
+    expect(screen.getByLabelText('수량')).toHaveValue('2');
+    expect(screen.getByLabelText('단위')).toHaveValue('kg');
     expect(screen.getByRole('switch', { name: '소포장과 비교' })).toHaveAttribute('aria-checked', 'true');
     expect(getInventory().some((l) => l.id === 'seed-egg')).toBe(true);
   });
@@ -281,18 +282,72 @@ describe('입력 (REQ-030 ~ REQ-033)', () => {
     await user.type(screen.getByLabelText('재료'), '햇양');
     await user.click(screen.getByRole('option', { name: /양파/ }));
     expect(screen.getByText('채소 · 냉장 보관')).toBeInTheDocument();
-    expect(screen.queryByLabelText('수량')).toBeNull();
+    expect(screen.queryByRole('button', { name: '직접 입력' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^1망/ }));
     expect(screen.getByRole('button', { name: /^1망/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByLabelText('수량')).toBeNull();
-    await user.click(screen.getByRole('button', { name: '직접 입력' }));
-    expect(screen.getByRole('button', { name: '직접 입력' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('수량')).toHaveValue('1');
     expect(screen.getByLabelText('단위')).toHaveValue('망');
     await user.clear(screen.getByLabelText('수량'));
     await user.type(screen.getByLabelText('수량'), '2');
     expect(screen.getByRole('button', { name: /^1망/ })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: '직접 입력' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('단위')).toHaveValue('망');
+  });
+  const unitTexts = () => within(screen.getByLabelText('단위')).getAllByRole('option').map((o) => o.textContent);
+  it('재료 선택 → 기본 단위 자동 입력, 가능한 단위만, 수량만 넣으면 분석 가능 (REQ-153)', async () => {
+    const { user } = renderApp('/simulate');
+    await user.type(screen.getByLabelText('재료'), '흰우');
+    await user.click(screen.getByRole('option', { name: /우유/ }));
+    expect(screen.getByLabelText('단위')).toHaveValue('ml');
+    expect(unitTexts()).toEqual(['ml', 'L']);
+    await user.type(screen.getByLabelText('수량'), '500');
+    expect(screen.getByRole('button', { name: /^500ml/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '분석하기' })).toHaveAttribute('aria-disabled', 'false');
+  });
+  it('수량을 넣은 뒤 단위가 맞지 않는 재료로 바꾸면 수량을 비운다 (REQ-153)', async () => {
+    saveDraft({ ...EMPTY_DRAFT, name: '양파', ingredientId: 'onion', quantity: '500', unit: 'g' });
+    const { user } = renderApp('/simulate');
+    await user.clear(screen.getByLabelText('재료'));
+    expect(screen.getByLabelText('수량')).toHaveValue('500');
+    await user.type(screen.getByLabelText('재료'), '계란');
+    expect(screen.getByLabelText('단위')).toHaveValue('개');
+    expect(screen.getByLabelText('수량')).toHaveValue('');
+  });
+  it('정식 이름만 자동 선택, 별칭은 목록에서 고른다 (REQ-031)', async () => {
+    const { user } = renderApp('/simulate');
+    const name = screen.getByLabelText('재료');
+    await user.type(name, '파');
+    expect(screen.getAllByRole('option', { name: /채소/ }).map((o) => o.textContent)).toEqual(['대파채소', '양파채소']);
+    expect(screen.getByLabelText('단위')).toHaveValue('');
+    await user.clear(name);
+    await user.type(name, '대파');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByLabelText('단위')).toHaveValue('g');
+  });
+  it('고르지 않고 벗어나면 이유 안내, 입력 중에는 없음 (REQ-154)', async () => {
+    const { user } = renderApp('/simulate');
+    const name = screen.getByLabelText('재료');
+    const leave = async () => { await user.click(screen.getByLabelText('수량')); await act(async () => { await vi.advanceTimersByTimeAsync(200); }); };
+    await user.type(name, '용과');
+    expect(screen.queryByText('아직 계산할 수 없는 재료예요')).toBeNull();
+    await leave();
+    expect(name).toHaveAccessibleDescription('아직 계산할 수 없는 재료예요');
+    expect(unitTexts()).toHaveLength(9);
+    await user.clear(name);
+    await user.type(name, '파');
+    expect(screen.queryByText('목록에서 재료를 골라 주세요')).toBeNull();
+    await leave();
+    expect(name).toHaveAccessibleDescription('목록에서 재료를 골라 주세요');
+    await user.click(name);
+    await user.click(screen.getByRole('option', { name: /대파/ }));
+    await leave();
+    expect(name).not.toHaveAccessibleDescription();
+  });
+  it('별칭을 고르지 않고 분석 → 재료 인식 실패 화면의 후보 (REQ-031)', async () => {
+    saveDraft({ ...EMPTY_DRAFT, name: '파', quantity: '1', unit: '단' });
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    expect(screen.getByRole('button', { name: '대파' })).toBeInTheDocument();
   });
   it('사전에 없는 이름도 분석 가능, 범위 밖 값 안내', async () => {
     const { user } = renderApp('/simulate');
@@ -565,6 +620,7 @@ describe('오류 Fallback (REQ-050 ~ REQ-053)', () => {
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
     expect(screen.getByText("이 재료는 '단' 단위를 계산할 수 없어요")).toBeInTheDocument();
+    expect(screen.getByLabelText('단위')).toHaveValue('단');
     expect(screen.getByLabelText('수량')).toHaveValue('1');
   });
 });

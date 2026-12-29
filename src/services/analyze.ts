@@ -1,7 +1,7 @@
 import { today } from '../lib/clock';
 import { eunNeun } from '../lib/josa';
 import { getDemo, getInventory, getLogs, getProfile, isRealMode } from '../lib/storage';
-import { getIngredient, findExactIngredient } from '../data/ingredients';
+import { getIngredient, findIngredientByName } from '../data/ingredients';
 import { mealsNowCalculator } from '../domain/recipes';
 import { simulate, type SimulationInput, type SimulationResult } from '../domain/simulate';
 import { answerQuestion } from '../domain/answers';
@@ -85,7 +85,7 @@ export async function analyze(rawInput: SimulationInput, opts: AnalyzeOptions = 
   const { signal, onStep } = opts;
   const input: SimulationInput = {
     ...rawInput,
-    ingredientId: rawInput.ingredientId ?? findExactIngredient(rawInput.name)?.id ?? null,
+    ingredientId: rawInput.ingredientId ?? findIngredientByName(rawInput.name)?.id ?? null,
   };
   const demo = getDemo();
   // 내 냉장고 모드에서는 시연 오류 주입을 무시한다 (REQ-101)

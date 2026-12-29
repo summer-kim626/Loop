@@ -26,6 +26,13 @@ describe('analyze (REQ-040, REQ-050 ~ REQ-053)', () => {
     expect(steps).toEqual([1, 2, 3, 4]);
     expect(out.ok && out.result.calc.meals_total).toBe(10);
   });
+  it('고르지 않은 별칭은 재료로 바꾸지 않고, 정식 이름은 계산한다 (REQ-031)', async () => {
+    const base = { ...inputFor('onion'), ingredientId: null };
+    const alias = await run(analyze({ ...base, name: '파' }));
+    expect(alias).toMatchObject({ ok: false, error: 'unknown_ingredient' });
+    expect(!alias.ok && alias.candidates?.map((c) => c.name)).toContain('대파');
+    expect((await run(analyze({ ...base, name: '양파' }))).ok).toBe(true);
+  });
   it('취소하면 결과 없이 AbortError', async () => {
     const ctrl = new AbortController();
     const p = analyze(inputFor('onion'), { signal: ctrl.signal });

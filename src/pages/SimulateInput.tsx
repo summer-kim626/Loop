@@ -6,18 +6,18 @@ import { onSeen } from '../analytics/seen';
 import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ScenarioPicker } from '../components/ScenarioPicker';
-import { INGREDIENTS, findExactIngredient, getIngredient, normalizeName } from '../data/ingredients';
+import { INGREDIENTS, findIngredientByName, getIngredient, normalizeName } from '../data/ingredients';
 import { INPUT_UNITS, STORAGE_LABEL, type InputUnit, type SalesUnit } from '../data/types';
 import { QUESTIONS } from '../domain/answers';
 import { stockStorage } from '../domain/inventory';
 import { expiryBadge } from '../domain/expiry';
 import { freshStock } from '../domain/simulate';
-import { toBase } from '../domain/units';
+import { supportedUnits, toBase } from '../domain/units';
 import { today } from '../lib/clock';
 import { formatBase, won } from '../lib/format';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { getInventory, useStored } from '../lib/storage';
-import { isDraftEmpty, loadDraft, saveDraft, type PurchaseDraft } from '../services/draft';
+import { isDraftEmpty, loadDraft, saveDraft, withIngredient, type PurchaseDraft } from '../services/draft';
 import { applyScenario } from '../services/scenario';
 import { session } from '../services/session';
 import { draftToInput, validateDraft } from '../services/validation';
@@ -36,7 +36,7 @@ export function suggest(query: string) {
 }
 
 function unitPriceText(d: PurchaseDraft): string | null {
-  const ing = getIngredient(d.ingredientId) ?? findExactIngredient(d.name);
+  const ing = getIngredient(d.ingredientId) ?? findIngredientByName(d.name);
   const q = Number(d.quantity);
   const p = Number(d.price);
   if (!ing || !d.unit || !(q > 0) || d.price === '' || !(p > 0)) return null;
@@ -45,9 +45,6 @@ function unitPriceText(d: PurchaseDraft): string | null {
   if (ing.baseUnit === 'ea') return `1개당 ${won(Math.round(p / c.quantityBase))}`;
   return `100${ing.baseUnit}당 ${won(Math.round((p / c.quantityBase) * 100))}`;
 }
-
-/** 칩 상태 중 [직접 입력] (REQ-031 · D-06) */
-export const CUSTOM_CHIP = 'custom';
 
 function draftBase(d: PurchaseDraft) {
   const ing = getIngredient(d.ingredientId);
@@ -87,6 +84,8 @@ export function SimulateInput() {
   const [unitErrShown, setUnitErrShown] = useState<string | undefined>(unitError);
   const inventory = useStored(getInventory);
   const listId = useId();
+  const [nameFocused, setNameFocused] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // 입력 초안 저장 (디바운스 300ms) — 화면을 떠날 때도 저장
@@ -112,6 +111,9 @@ export function SimulateInput() {
   const { errors, complete } = validateDraft(draft);
   const ingredient = getIngredient(draft.ingredientId);
   const suggestions = useMemo(() => (ingredient ? [] : suggest(draft.name)), [draft.name, ingredient]);
+  // 고르지 않고 입력란을 벗어나면 이유를 알린다 (REQ-154)
+  const nameHint = ingredient || nameFocused || errors.name || !draft.name.trim() ? null
+    : suggestions.length > 0 ? '목록에서 재료를 골라 주세요' : '아직 계산할 수 없는 재료예요';
   const empty = isDraftEmpty(draft);
 
   const update = (patch: Partial<PurchaseDraft>) => {
@@ -125,15 +127,23 @@ export function SimulateInput() {
     });
   };
 
+  const setName = (name: string, ing = findIngredientByName(name)) => {
+    markStart();
+    setHint(null);
+    setUnitErrShown(undefined);
+    setDraft((d) => withIngredient(d, name, ing));
+  };
+
   const pickIngredient = (id: string) => {
     const ing = getIngredient(id)!;
-    update({ name: ing.name, ingredientId: id, selectedChip: null });
+    setName(ing.name, ing);
     setListOpen(false);
     setActiveIdx(-1);
   };
 
   const pickChip = (u: SalesUnit) => {
-    update({ quantity: String(u.quantity), unit: u.unit, selectedChip: u.label, ...(u.price ? { price: String(u.price) } : {}) });
+    setUnitErrShown(undefined);
+    update({ quantity: String(u.quantity), unit: u.unit, ...(u.price ? { price: String(u.price) } : {}) });
   };
 
   const start = (question?: string) => {
@@ -162,10 +172,10 @@ export function SimulateInput() {
     : undefined;
   const perUnit = unitPriceText(draft);
   const units = ingredient?.salesUnits ?? [];
-  const matchedChip = units.find((u) => u.unit === draft.unit && String(u.quantity) === draft.quantity)?.label ?? null;
-  const activeChip = draft.selectedChip === CUSTOM_CHIP ? CUSTOM_CHIP : (draft.selectedChip ?? matchedChip);
-  const hasQty = draft.quantity !== '' || draft.unit !== null;
-  const showQtyFields = units.length === 0 || activeChip === CUSTOM_CHIP || (hasQty && matchedChip === null) || !!unitErrShown;
+  const activeChip = units.find((u) => u.unit === draft.unit && String(u.quantity) === draft.quantity)?.label ?? null;
+  // 계산할 수 없는 단위가 이미 들어 있으면 바꿀 때까지 목록에 남긴다 (REQ-153)
+  const unitOptions = ingredient
+    ? INPUT_UNITS.filter((u) => u === draft.unit || supportedUnits(ingredient).includes(u)) : INPUT_UNITS;
 
   return (
     <>
@@ -193,16 +203,16 @@ export function SimulateInput() {
             <input id="ing-name" className={`input${ingredient ? ' has-suffix' : ''}`} role="combobox" autoFocus={!!navState?.focusName} aria-expanded={listOpen && suggestions.length > 0}
               aria-controls={listId} aria-autocomplete="list" autoComplete="off" placeholder="예: 양파"
               aria-invalid={errors.name ? true : undefined}
+              aria-describedby={nameHint ? `${listId}-hint` : undefined}
               aria-activedescendant={activeIdx >= 0 ? `${listId}-${activeIdx}` : undefined}
               value={draft.name}
               onChange={(e) => {
-                const exact = findExactIngredient(e.target.value);
-                update({ name: e.target.value, ingredientId: exact?.id ?? null, selectedChip: null });
+                setName(e.target.value);
                 setListOpen(true);
                 setActiveIdx(-1);
               }}
-              onFocus={() => setListOpen(true)}
-              onBlur={() => setTimeout(() => setListOpen(false), 120)}
+              onFocus={() => { clearTimeout(blurTimer.current); setNameFocused(true); setListOpen(true); }}
+              onBlur={() => { blurTimer.current = setTimeout(() => { setListOpen(false); setNameFocused(false); }, 120); }}
               onKeyDown={(e) => {
                 if (!suggestions.length) return;
                 if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx((i) => Math.min(suggestions.length - 1, i + 1)); }
@@ -225,6 +235,7 @@ export function SimulateInput() {
               </ul>
             )}
             {errors.name && <p className="field-error">{errors.name}</p>}
+            {nameHint && <p id={`${listId}-hint`} className="field-hint">{nameHint}</p>}
             {ingredient && stock > 0 && nearest && (
               <div className="notice" role="note">
                 냉장고에 {ingredient.name} {formatBase(stock, ingredient.baseUnit)} 있어요 ({expiryBadge(nearest.expiresAt, today()).text})
@@ -232,39 +243,31 @@ export function SimulateInput() {
             )}
           </div>
 
-          {units.length > 0 && (
-            <div className="field">
-              <span className="field-label" id="chips-label">양</span>
-              <div className="chips" role="group" aria-labelledby="chips-label">
+          <div className="field">
+            <span className="field-label" id="qty-label">양</span>
+            {units.length > 0 && (
+              <div className="chips" role="group" aria-labelledby="qty-label">
                 {units.map((u) => (
                   <button key={u.label} type="button" className="chip" aria-pressed={activeChip === u.label} onClick={() => pickChip(u)}>
                     {u.label}{u.price ? ` · ${won(u.price)}` : ''}
                   </button>
                 ))}
-                <button type="button" className="chip" aria-pressed={activeChip === CUSTOM_CHIP}
-                  onClick={() => update({ selectedChip: CUSTOM_CHIP })}>직접 입력</button>
               </div>
-            </div>
-          )}
-
-          {showQtyFields && (
-          <div className="field">
-            <span className="field-label" id="qty-label">{units.length > 0 ? '직접 입력' : '양'}</span>
+            )}
             <div className="input-row">
-              <input className="input" inputMode="decimal" aria-labelledby="qty-label" aria-label="수량" placeholder="수량"
+              <input className="input" inputMode="decimal" aria-label="수량" placeholder="수량"
                 aria-invalid={errors.quantity ? true : undefined} value={draft.quantity}
-                onChange={(e) => update({ quantity: e.target.value.replace(/[^\d.]/g, ''), selectedChip: CUSTOM_CHIP })} />
+                onChange={(e) => update({ quantity: e.target.value.replace(/[^\d.]/g, '') })} />
               <select className="input select" aria-label="단위" value={draft.unit ?? ''}
                 aria-invalid={unitErrShown ? true : undefined}
-                onChange={(e) => { setUnitErrShown(undefined); update({ unit: (e.target.value || null) as InputUnit | null, selectedChip: CUSTOM_CHIP }); }}>
-                <option value="">단위</option>
-                {INPUT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                onChange={(e) => { setUnitErrShown(undefined); update({ unit: (e.target.value || null) as InputUnit | null }); }}>
+                {(!ingredient || draft.unit === null) && <option value="">단위</option>}
+                {unitOptions.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
             {errors.quantity && <p className="field-error">{errors.quantity}</p>}
             {unitErrShown && <p className="field-error">이 재료는 '{unitErrShown}' 단위를 계산할 수 없어요</p>}
           </div>
-          )}
 
           <div className="field">
             <label className="field-label" htmlFor="price">가격<span className="opt">선택</span></label>

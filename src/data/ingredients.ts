@@ -190,7 +190,13 @@ export function normalizeName(s: string): string {
   return s.replace(/\s+/g, '').toLowerCase();
 }
 
-/** 이름 · 별칭이 정확히 같은 재료 */
+/** 정식 이름이 같은 재료. 별칭은 맞추지 않는다 — '파'가 대파로 정해지지 않게 (REQ-031 · 결정 I4) */
+export function findIngredientByName(name: string): Ingredient | undefined {
+  const n = normalizeName(name);
+  return n ? INGREDIENTS.find((i) => normalizeName(i.name) === n) : undefined;
+}
+
+/** 이름 · 별칭이 정확히 같은 재료 (재고 등록 화면) */
 export function findExactIngredient(name: string): Ingredient | undefined {
   const n = normalizeName(name);
   if (!n) return undefined;

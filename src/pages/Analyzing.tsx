@@ -4,7 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { CheckIcon } from '../components/Icons';
 import { RECIPES } from '../data/recipes';
-import { getIngredient, findExactIngredient } from '../data/ingredients';
+import { getIngredient, findIngredientByName } from '../data/ingredients';
 import { STORAGE_LABEL } from '../data/types';
 import { resolvePortion } from '../domain/portion';
 import { stockStorage } from '../domain/inventory';
@@ -22,7 +22,7 @@ function daysText(d: number): string {
 
 /** 단계별 중간 결과 한 줄 (REQ-040 · D-10). 사전에 없는 재료는 빈 줄 */
 export function stepDetails(input: SimulationInput): (string | null)[] {
-  const ing = getIngredient(input.ingredientId) ?? findExactIngredient(input.name);
+  const ing = getIngredient(input.ingredientId) ?? findIngredientByName(input.name);
   if (!ing) return [null, null, null, null];
   const t = today();
   const basis = resolvePortion(ing, getProfile(), getLogs(), t);

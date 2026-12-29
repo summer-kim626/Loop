@@ -1,4 +1,4 @@
-import type { Ingredient, InputUnit } from '../data/types';
+import { INPUT_UNITS, type BaseUnit, type Ingredient, type InputUnit } from '../data/types';
 
 export type ConvertResult =
   | { ok: true; quantityBase: number; label: string; averageWeight: boolean }
@@ -25,4 +25,16 @@ export function toBase(ingredient: Ingredient, quantity: number, unit: InputUnit
 
   if (factor === undefined) return { ok: false, error: 'unit_unsupported', label };
   return { ok: true, quantityBase: quantity * factor, label, averageWeight };
+}
+
+const BASE_INPUT_UNIT: Record<BaseUnit, InputUnit> = { g: 'g', ml: 'ml', ea: '개' };
+
+/** 재료를 고르면 자동으로 넣는 단위 (REQ-153) */
+export function defaultUnit(ingredient: Ingredient): InputUnit {
+  return BASE_INPUT_UNIT[ingredient.baseUnit];
+}
+
+/** 이 재료로 계산할 수 있는 입력 단위 (REQ-153) */
+export function supportedUnits(ingredient: Ingredient): InputUnit[] {
+  return INPUT_UNITS.filter((u) => toBase(ingredient, 1, u).ok);
 }
