@@ -26,7 +26,7 @@ export function stepDetails(input: SimulationInput): (string | null)[] {
   if (!ing) return [null, null, null, null];
   const t = today();
   const basis = resolvePortion(ing, getProfile(), getLogs(), t);
-  const portion = formatBase(Math.round(basis.portionBase), ing.baseUnit);
+  const portion = formatBase(basis.portionBase, ing.baseUnit);
   const portionText = basis.portionOverridden ? `내가 정한 ${portion}` : basis.averageBased ? `1인 가구 평균 ${portion}` : `최근 기록 기준 ${portion}`;
   const inventory = getInventory();
   const partners = new Set<string>();

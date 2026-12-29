@@ -6,7 +6,7 @@ import { stockParams } from '../analytics/ingredient';
 import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
-import { InfoIcon } from '../components/Icons';
+import { AlertIcon, InfoIcon } from '../components/Icons';
 import { KEEP_TEXT, LoginSheet } from '../components/LoginSheet';
 import { ResultRecipeCard } from '../components/RecipeCard';
 import { useToast } from '../components/Toast';
@@ -155,7 +155,7 @@ export function Result() {
           {c.meals_total === 0 && <p className="answer-sub">한 끼 분량보다 적은 양이에요</p>}
           <p className="answer-expiry">{STORAGE_LABEL[r.storage]} {c.expiry_days}일 안에 드세요</p>
           {r.freezeDays !== null && <p className="answer-sub">나눠서 냉동하면 {r.freezeDays}일까지 보관할 수 있어요</p>}
-          {c.meals_in_stock > 0 && <p className="answer-stock"><InfoIcon /> 집에 이미 {c.meals_in_stock}끼 있어요</p>}
+          {c.meals_in_stock > 0 && <p className="answer-stock"><AlertIcon width={20} height={20} /> 집에 이미 {formatBase(c.stock_base, ing.baseUnit)} 있어요</p>}
           {c.meals_now !== null && c.meals_total > 0 && <MealBlocks now={c.meals_now} total={c.meals_total} />}
           <p className="estimate"><InfoIcon /> 끼니 수와 소비기한은 추정값이에요</p>
         </section>

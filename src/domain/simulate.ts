@@ -33,6 +33,8 @@ export interface SimulationResult {
     meals_now: number | null;
     /** 기한이 지나지 않은 같은 재료 재고로 먹을 수 있는 끼니 (REQ-136) */
     meals_in_stock: number;
+    /** 위 재고의 양(기본 단위) */
+    stock_base: number;
     expiry_days: number;
     cost_per_meal: number | null;
     small_pack: SmallPack | null;
@@ -94,7 +96,8 @@ export function simulate(input: SimulationInput, ctx: SimulationContext): Simula
   const basis = resolvePortion(ingredient, ctx.profile, ctx.logs, ctx.today);
   const p = basis.portionBase;
   const expiryDays = expiryDaysOf(ingredient);
-  const S = floor(freshStock(ctx.inventory, ingredient.id, ctx.today) / p);
+  const stock = freshStock(ctx.inventory, ingredient.id, ctx.today);
+  const S = floor(stock / p);
   const M = floor(conv.quantityBase / p);
   const price = input.price !== undefined && input.price > 0 ? input.price : null;
   const costPerMeal = price !== null && M > 0 ? Math.round(price / M) : null;
@@ -126,7 +129,7 @@ export function simulate(input: SimulationInput, ctx: SimulationContext): Simula
       quantityBase: conv.quantityBase,
       quantityLabel: conv.label,
       calc: {
-        meals_total: M, meals_now: mealsNow, meals_in_stock: S,
+        meals_total: M, meals_now: mealsNow, meals_in_stock: S, stock_base: stock,
         expiry_days: expiryDays, cost_per_meal: costPerMeal, small_pack: smallPack,
       },
       storage: stockStorage(ingredient),

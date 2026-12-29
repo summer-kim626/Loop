@@ -9,6 +9,7 @@ import { session } from '../services/session';
 import { STORAGE_ERROR_TEXT } from '../components/StorageErrorNotice';
 import { TIMEOUT_MS } from '../services/analyze';
 import { loadDraft, saveDraft, EMPTY_DRAFT } from '../services/draft';
+import { formatBase } from '../lib/format';
 import { getScenario } from '../data/scenarios';
 import { logout, signIn } from '../services/membership';
 import { applyScenario } from '../services/scenario';
@@ -366,13 +367,16 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.queryByRole('button', { name: /장바구니|구매하기/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /그대로 살게요|줄여서 살게요/ })).toBeNull();
   });
-  it('③ 결과: 15끼 · 집에 이미 9끼, 적게 담아도 샀어요로 기록 (REQ-042 · REQ-136)', async () => {
+  it('③ 결과: 15끼 · 집에 이미 18개, 적게 담아도 샀어요로 기록 (REQ-042 · REQ-136)', async () => {
     fillScenario('egg');
     const { user } = renderApp('/simulate');
     await user.click(screen.getByRole('button', { name: '분석하기' }));
     await flush();
     expect(screen.getByRole('heading', { level: 1, name: /15끼/ })).toBeInTheDocument();
-    expect(screen.getByText('집에 이미 9끼 있어요')).toBeInTheDocument();
+    const stock = screen.getByText('집에 이미 18개 있어요');
+    expect(stock).toHaveClass('answer-stock');
+    expect(stock.querySelector('svg')).not.toBeNull();
+    expect(readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8')).toMatch(/\.answer-stock \{[^}]*color: var\(--color-danger\)/);
     expect(screen.queryByText(/나눠서 냉동/)).toBeNull();
     await user.click(screen.getByRole('button', { name: '샀어요' }));
     await user.clear(screen.getByLabelText('양 (개)'));
@@ -696,6 +700,13 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     await user.click(readyCards[0]);
     expect(screen.getByText('상세 화면 개발 중')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '샀어요' })).toBeInTheDocument();
+  });
+  it('집에 있는 양: 여러 건을 더하고 기한 지난 것은 뺀다 (REQ-136)', async () => {
+    await openOnion(() => setInventory([lot('onion', 600, 5), lot('onion', 400, 9), lot('onion', 200, -1)]));
+    expect(screen.getByText('집에 이미 1kg 있어요')).toBeInTheDocument();
+  });
+  it('개수는 소수 첫째 자리까지, 무게는 정수로 (REQ-062 · REQ-136)', () => {
+    expect([formatBase(0.5, 'ea'), formatBase(18, 'ea'), formatBase(166.4, 'g'), formatBase(1000, 'g')]).toEqual(['0.5개', '18개', '166g', '1kg']);
   });
   it('결과 레시피가 없으면 안내만 보인다 (REQ-062)', async () => {
     const { section } = await openOnion(() => setProfile(profile({ allergies: ['양파'] })));

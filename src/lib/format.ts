@@ -8,9 +8,9 @@ export function baseUnitLabel(unit: BaseUnit): string {
   return unit === 'ea' ? '개' : unit;
 }
 
-/** 기본 단위 수량을 읽기 쉬운 표기로 (1000g → 1kg) */
+/** 기본 단위 수량을 읽기 쉬운 표기로 (1000g → 1kg). 개수는 0.5개처럼 소수 첫째 자리까지 */
 export function formatBase(amount: number, unit: BaseUnit): string {
-  const n = Math.round(amount);
+  const n = unit === 'ea' ? Math.round(amount * 10) / 10 : Math.round(amount);
   if (unit === 'g' && n >= 1000 && n % 100 === 0) return `${n / 1000}kg`;
   if (unit === 'ml' && n >= 1000 && n % 100 === 0) return `${n / 1000}L`;
   return `${n.toLocaleString('ko-KR')}${baseUnitLabel(unit)}`;
