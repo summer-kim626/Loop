@@ -35,7 +35,9 @@ export function Fridge() {
           <h1>냉장고</h1>
           <span className="row">
             <span className="muted">재료 {freshKinds(inventory, t)}종</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/fridge/add')}>+ 재료 담기</button>
+            {member
+              ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/fridge/add')}>+ 재료 담기</button>
+              : <ViewFridgeLogin label="+ 재료 담기" className="btn btn-secondary btn-sm" onDone={() => navigate('/fridge/add')} />}
           </span>
         </section>
 
@@ -43,15 +45,16 @@ export function Fridge() {
           <div className="card empty-state">
             <p className="empty-title">냉장고가 비어 있어요</p>
             <p className="muted small">사기 전 확인 후 [샀어요, 냉장고에 담기]를 누르면 여기에 모여요.</p>
-            {!member && (
+            {member ? (
+              <button type="button" className="btn btn-primary btn-block" onClick={() => navigate('/fridge/add')}>
+                재료 직접 담기
+              </button>
+            ) : (
               <>
                 <p className="small">로그인하면 내 냉장고를 볼 수 있어요</p>
                 <ViewFridgeLogin />
               </>
             )}
-            <button type="button" className={`btn ${member ? 'btn-primary' : 'btn-secondary'} btn-block`} onClick={() => navigate('/fridge/add')}>
-              재료 직접 담기
-            </button>
             <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/simulate')}>
               사기 전 확인하러 가기
             </button>

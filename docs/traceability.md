@@ -197,3 +197,5 @@
 | 2026-12-30 | REQ-165 · 170 | `replace-modes-with-demo-account`: 로그인 전 홈의 [재료 담기] 삭제(사용자 요청 N12). 로그인한 뒤의 빈 냉장고에는 유지 |
 | 2026-12-30 | REQ-046 · 140 · 141 | `replace-modes-with-demo-account`: 추가 팝업의 "로그인하면 demo 계정의 냉장고에 담겨요" 삭제(사용자 요청 N13) |
 | 2026-12-30 | REQ-042 | 안 사기 팝업 설명을 "안 사면 입력한 내용은 지워져요."로 바꾸고 "안 사기로 기록했어요" 안내 삭제(사용자 요청). 최신 명세인 `remove-home-summary`의 simulation-result를 수정. 기록은 그대로 저장 |
+| 2026-12-30 | REQ-170 | `replace-modes-with-demo-account`: 로그인 전 냉장고의 [재료 직접 담기] 삭제(사용자 요청 N14). 로그인한 뒤의 빈 냉장고에는 유지 |
+| 2026-12-30 | REQ-170 | `replace-modes-with-demo-account`: 로그인 전 [+ 재료 담기]를 누르면 로그인 팝업, 로그인하면 재고 등록으로(사용자 요청 N15) |

@@ -89,3 +89,25 @@ it('로그인 전: 재고 없이 로그인 버튼, 로그인하면 홈에 예시
   expect(screen.getByRole('region', { name: RECIPES_TITLE })).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('로그인 전 냉장고: [재료 직접 담기] 없이 로그인 버튼, 로그인하면 예시 재고 (REQ-170)', async () => {
+  setMember({ joinedAt: null });
+  const { user } = renderApp('/fridge');
+  expect(screen.queryByRole('button', { name: '재료 직접 담기' })).toBeNull();
+  expect(screen.getByRole('button', { name: '사기 전 확인하러 가기' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '로그인하고 내 냉장고 보기' }));
+  await login(user);
+  expect(within(screen.getByRole('list', { name: '재고 목록' })).getAllByRole('listitem')).toHaveLength(8);
+});
+
+it('로그인 전 [+ 재료 담기]: 로그인 팝업, 취소하면 그대로, 로그인하면 재고 등록으로 (REQ-170)', async () => {
+  setMember({ joinedAt: null });
+  const { user } = renderApp('/fridge');
+  await user.click(screen.getByRole('button', { name: '+ 재료 담기' }));
+  await user.click(screen.getByRole('button', { name: '취소' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('heading', { name: '냉장고' })).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '+ 재료 담기' }));
+  await login(user);
+  expect(screen.getByText('재고 등록', { selector: '.header-title' })).toBeInTheDocument();
+});
