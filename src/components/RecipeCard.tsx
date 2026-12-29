@@ -27,10 +27,12 @@ interface ResultRecipeCardProps {
   match: RecipeMatch;
   /** 사기 전 확인에 넣은 재료 */
   ingredient: Ingredient;
+  /** 지금 재료로 이 레시피만 만들 때의 끼니 수. 바로 만들 수 있는 레시피에만 넘긴다 */
+  meals?: number;
 }
 
-/** 분석 결과의 레시피 카드 — 확인한 재료의 1끼 사용량과 모자란 재료 (REQ-062) */
-export function ResultRecipeCard({ match, ingredient }: ResultRecipeCardProps) {
+/** 분석 결과의 레시피 카드 — 확인한 재료의 1끼 사용량과 최대 끼니, 모자란 재료 (REQ-062) */
+export function ResultRecipeCard({ match, ingredient, meals }: ResultRecipeCardProps) {
   const toast = useToast();
   const portion = RECIPES.find((r) => r.id === match.recipeId)?.ingredients.find((i) => i.ingredientId === ingredient.id)?.amountBase;
   return (
@@ -49,6 +51,7 @@ export function ResultRecipeCard({ match, ingredient }: ResultRecipeCardProps) {
       )}
       <span className="recipe-card-foot">
         {portion !== undefined && <span className="recipe-card-ings small">1끼에 {ingredient.name} {formatBase(portion, ingredient.baseUnit)}</span>}
+        {meals !== undefined && <b className="recipe-card-meals">최대 {meals}끼</b>}
       </span>
     </button>
   );

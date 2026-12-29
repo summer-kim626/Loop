@@ -209,7 +209,7 @@ export function Result() {
               <h3 className="small section-head"><span><span className="key on" aria-hidden />바로 만들 수 있어요</span>{c.meals_now !== null && <span>{c.meals_now}끼</span>}</h3>
               <ul className="recipe-grid result-recipes">
                 {recipes.ready.slice(0, MAX_RECIPES).map((m) => (
-                  <li key={m.recipeId}><ResultRecipeCard match={m} ingredient={ing} /></li>
+                  <li key={m.recipeId}><ResultRecipeCard match={m} ingredient={ing} meals={Math.min(m.servings, c.meals_total)} /></li>
                 ))}
               </ul>
             </div>
