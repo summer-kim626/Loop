@@ -8,9 +8,9 @@ import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
 import { InfoIcon } from '../components/Icons';
 import { KEEP_TEXT, LoginSheet } from '../components/LoginSheet';
-import { COMING_SOON, useToast } from '../components/Toast';
+import { ResultRecipeCard } from '../components/RecipeCard';
+import { useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
-import { RECIPES } from '../data/recipes';
 import { STORAGE_LABEL, type InventoryLot, type Storage } from '../data/types';
 import { QUESTIONS } from '../domain/answers';
 import { matchRecipes } from '../domain/recipes';
@@ -24,6 +24,9 @@ import { clearDraft } from '../services/draft';
 import { isFirstLogin, signIn } from '../services/membership';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, isMember, setInventory, setProfile, useStored } from '../lib/storage';
+
+/** 구역마다 보여 줄 레시피 카드 수 (REQ-062) */
+const MAX_RECIPES = 4;
 
 function recalc(input: SimulationInput) {
   const inventory = getInventory();
@@ -59,12 +62,6 @@ export function Result() {
   const recipes = matchRecipes(r.ingredientId, r.quantityBase, inventory, profile, today());
 
   const restMeals = c.meals_total - (c.meals_now ?? 0);
-  /** 재료를 채웠을 때 이 레시피로 쓰는 끼니 수: 사려는 양 ÷ 레시피 1회 사용량, 남은 끼니 수 이하 */
-  const recipeMeals = (recipeId: string) => {
-    const need = RECIPES.find((x) => x.id === recipeId)?.ingredients.find((ri) => ri.ingredientId === r.ingredientId)?.amountBase;
-    const cap = restMeals > 0 ? restMeals : c.meals_total;
-    return need ? Math.max(1, Math.min(cap, Math.floor(r.quantityBase / need + 1e-6))) : 1;
-  };
   const what = stockParams(r.ingredientId, r.quantityBase);
   const openDecision = (choice: Choice) => {
     track('decision_start', { choice, ...what });
@@ -202,41 +199,29 @@ export function Result() {
         </section>
 
         {/* ⑤ 레시피 (REQ-062) */}
-        <section className="card" aria-labelledby="recipe-title">
-          <h2 id="recipe-title" className="card-title">이렇게 먹을 수 있어요</h2>
-          {recipes.ready.length === 0 && recipes.needsMore.length === 0 ? (
-            <p className="empty">이 재료로 찾은 레시피가 없어요</p>
-          ) : (
-            <div className="stack">
-              {recipes.ready.length > 0 && (
-                <div>
-                  <h3 className="small section-head"><span><span className="key on" aria-hidden />바로 만들 수 있어요</span>{c.meals_now !== null && <span>{c.meals_now}끼</span>}</h3>
-                  {recipes.ready.slice(0, 3).map((m) => (
-                    <button key={m.recipeId} type="button" className="recipe" onClick={() => toast(COMING_SOON)}>
-                      <span><b>{m.name}</b><br /><span className="small muted">{m.minutes}분 · 바로 가능</span></span>
-                      <span className="recipe-servings">{Number.isFinite(m.servings) ? Math.min(m.servings, c.meals_total) : c.meals_total}끼</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {recipes.needsMore.length > 0 && (
-                <div>
-                  <h3 className="small section-head section-head-start">{restMeals > 0 && <span className="key" aria-hidden />}{restMeals > 0 ? `나머지 ${restMeals}끼는 이렇게` : '재료가 더 필요해요'}</h3>
-                  {recipes.needsMore.slice(0, 3).map((m) => (
-                    <button key={m.recipeId} type="button" className="recipe" onClick={() => toast(COMING_SOON)}>
-                      <span>
-                        <b>{m.name}</b> <span className="small muted">{m.minutes}분</span><br />
-                        {m.missing.map((x) => (
-                          <span key={x.ingredientId} className="missing-chip">
-                            {x.name} {formatBase(x.amountBase, getIngredient(x.ingredientId)?.baseUnit ?? 'ea')}
-                          </span>
-                        ))}
-                      </span>
-                      <span className="recipe-servings">{recipeMeals(m.recipeId)}끼</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+        <section className="stack" aria-labelledby="recipe-title">
+          <h2 id="recipe-title" className="section-title">이렇게 먹을 수 있어요</h2>
+          {recipes.ready.length === 0 && recipes.needsMore.length === 0 && (
+            <div className="card"><p className="empty">이 재료로 찾은 레시피가 없어요</p></div>
+          )}
+          {recipes.ready.length > 0 && (
+            <div>
+              <h3 className="small section-head"><span><span className="key on" aria-hidden />바로 만들 수 있어요</span>{c.meals_now !== null && <span>{c.meals_now}끼</span>}</h3>
+              <ul className="recipe-grid result-recipes">
+                {recipes.ready.slice(0, MAX_RECIPES).map((m) => (
+                  <li key={m.recipeId}><ResultRecipeCard match={m} ingredient={ing} meals={Math.min(m.servings, c.meals_total)} /></li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {recipes.needsMore.length > 0 && (
+            <div>
+              <h3 className="small section-head section-head-start">{restMeals > 0 && <span className="key" aria-hidden />}{restMeals > 0 ? `나머지 ${restMeals}끼는 이렇게` : '재료가 더 필요해요'}</h3>
+              <ul className="recipe-grid result-recipes">
+                {recipes.needsMore.slice(0, MAX_RECIPES).map((m) => (
+                  <li key={m.recipeId}><ResultRecipeCard match={m} ingredient={ing} /></li>
+                ))}
+              </ul>
             </div>
           )}
         </section>

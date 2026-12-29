@@ -664,9 +664,45 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     const now = Number(meter.getAttribute('aria-valuenow'));
     expect(screen.getByText('바로 만들 수 있어요').parentElement).toHaveTextContent(`${now}끼`);
     if (now < 10) {
-      const rest = screen.getByText(`나머지 ${10 - now}끼는 이렇게`).parentElement!;
-      for (const el of rest.querySelectorAll('.recipe-servings')) expect(Number(el.textContent!.replace('끼', ''))).toBeLessThanOrEqual(10 - now);
+      expect(screen.getByText(`나머지 ${10 - now}끼는 이렇게`)).toBeInTheDocument();
     }
+  });
+  const openOnion = async (setup: () => void) => {
+    fillScenario('onion');
+    setup();
+    const { user } = renderApp('/simulate');
+    await user.click(screen.getByRole('button', { name: '분석하기' }));
+    await flush();
+    return { user, section: within(screen.getByRole('region', { name: '이렇게 먹을 수 있어요' })) };
+  };
+  it('결과 레시피 카드: 1끼 사용량, 바로 가능한 카드만 총 끼니, 모자란 재료, 누르면 개발 중 안내 (REQ-062)', async () => {
+    const { user, section } = await openOnion(() => setInventory([lot('egg', 18, 5), lot('green_onion', 1000, 5), lot('potato', 1, 9)]));
+    const [ready, more] = section.getAllByRole('list');
+    const readyCards = within(ready).getAllByRole('button');
+    expect(readyCards).toHaveLength(1);
+    expect(readyCards[0]).toHaveTextContent('양파 달걀볶음10분1끼에 양파 100g총 9끼');
+    const moreCards = within(more).getAllByRole('button');
+    expect(moreCards).toHaveLength(4);
+    moreCards.forEach((c) => {
+      expect(c).toHaveTextContent(/1끼에 양파 \d+g/);
+      expect(c).toHaveTextContent(/필요/);
+      expect(c).not.toHaveTextContent(/총 \d+끼/);
+    });
+    expect(section.getByRole('button', { name: /양파 카레/ })).toHaveTextContent('당근 50g 필요');
+    expect(section.getByRole('button', { name: /양파 카레/ })).not.toHaveTextContent('감자');
+    expect(section.getByText('나머지 1끼는 이렇게')).toBeInTheDocument();
+    await user.click(readyCards[0]);
+    expect(screen.getByText('상세 화면 개발 중')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '샀어요' })).toBeInTheDocument();
+  });
+  it('결과 레시피가 없으면 안내만 보인다 (REQ-062)', async () => {
+    const { section } = await openOnion(() => setProfile(profile({ allergies: ['양파'] })));
+    expect(section.getByText('이 재료로 찾은 레시피가 없어요')).toBeInTheDocument();
+    expect(section.queryAllByRole('button')).toHaveLength(0);
+  });
+  it('결과 레시피 카드 칸 수: 2 · 768px 4 · 1024px 2 (REQ-062)', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8');
+    expect([...css.matchAll(/\.result-recipes \{[^}]*repeat\((\d)/g)].map((m) => Number(m[1]))).toEqual([4, 2]);
   });
   it('결과 위계(D10): 끼니 블록 칸 수 = 총 끼니 · 채운 칸 = 지금 재료, 결정 버튼은 답 패널 밖, 근거 행에 지금 재료 지표 없음', async () => {
     fillScenario('chicken');
