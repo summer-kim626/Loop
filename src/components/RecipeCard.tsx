@@ -27,12 +27,10 @@ interface ResultRecipeCardProps {
   match: RecipeMatch;
   /** 사기 전 확인에 넣은 재료 */
   ingredient: Ingredient;
-  /** 지금 재료로 만들 수 있는 끼니 수. 바로 만들 수 있는 레시피에만 넘긴다 */
-  meals?: number;
 }
 
-/** 분석 결과의 레시피 카드 — 확인한 재료의 1끼 사용량과 총 끼니, 모자란 재료 (REQ-062) */
-export function ResultRecipeCard({ match, ingredient, meals }: ResultRecipeCardProps) {
+/** 분석 결과의 레시피 카드 — 확인한 재료의 1끼 사용량과 모자란 재료 (REQ-062) */
+export function ResultRecipeCard({ match, ingredient }: ResultRecipeCardProps) {
   const toast = useToast();
   const portion = RECIPES.find((r) => r.id === match.recipeId)?.ingredients.find((i) => i.ingredientId === ingredient.id)?.amountBase;
   return (
@@ -44,14 +42,13 @@ export function ResultRecipeCard({ match, ingredient, meals }: ResultRecipeCardP
         <span>
           {match.missing.map((x) => (
             <span key={x.ingredientId} className="missing-chip">
-              {x.name} {formatBase(x.amountBase, getIngredient(x.ingredientId)?.baseUnit ?? 'ea')} 필요
+              {x.name} {formatBase(x.amountBase, getIngredient(x.ingredientId)?.baseUnit ?? 'ea')}<span className="sr-only"> 필요</span>
             </span>
           ))}
         </span>
       )}
       <span className="recipe-card-foot">
         {portion !== undefined && <span className="recipe-card-ings small">1끼에 {ingredient.name} {formatBase(portion, ingredient.baseUnit)}</span>}
-        {meals !== undefined && <b className="recipe-card-meals">총 {meals}끼</b>}
       </span>
     </button>
   );

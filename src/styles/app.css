@@ -352,7 +352,6 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 .recipe-card-ings { color: var(--color-text-sub); overflow-wrap: anywhere; }
 .recipe-card.ready .recipe-card-ings { color: var(--color-text); }
 .recipe-card-foot { margin-top: auto; padding-top: 8px; }
-.recipe-card-meals { display: block; font-size: 16px; }
 .section-head + .result-recipes { margin-top: 8px; }
 /* 재료 필터: 두 줄을 함께 옆으로 넘긴다 (REQ-162). 안쪽 여백은 초점 테두리가 잘리지 않게 */
 .recipe-filter { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

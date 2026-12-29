@@ -675,17 +675,19 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     await flush();
     return { user, section: within(screen.getByRole('region', { name: '이렇게 먹을 수 있어요' })) };
   };
-  it('결과 레시피 카드: 1끼 사용량, 바로 가능한 카드만 총 끼니, 모자란 재료, 누르면 개발 중 안내 (REQ-062)', async () => {
+  it('결과 레시피 카드: 1끼 사용량과 모자란 재료, 총 끼니 없음, 누르면 개발 중 안내 (REQ-062)', async () => {
     const { user, section } = await openOnion(() => setInventory([lot('egg', 18, 5), lot('green_onion', 1000, 5), lot('potato', 1, 9)]));
     const [ready, more] = section.getAllByRole('list');
     const readyCards = within(ready).getAllByRole('button');
     expect(readyCards).toHaveLength(1);
-    expect(readyCards[0]).toHaveTextContent('양파 달걀볶음10분1끼에 양파 100g총 9끼');
+    expect(readyCards[0]).toHaveTextContent(/^양파 달걀볶음10분1끼에 양파 100g$/);
     const moreCards = within(more).getAllByRole('button');
     expect(moreCards).toHaveLength(4);
     moreCards.forEach((c) => {
       expect(c).toHaveTextContent(/1끼에 양파 \d+g/);
-      expect(c).toHaveTextContent(/필요/);
+      const chips = [...c.querySelectorAll('.missing-chip')];
+      expect(chips.length).toBeGreaterThan(0);
+      chips.forEach((x) => expect(x.querySelector('.sr-only')).toHaveTextContent('필요'));
       expect(c).not.toHaveTextContent(/총 \d+끼/);
     });
     expect(section.getByRole('button', { name: /양파 카레/ })).toHaveTextContent('당근 50g 필요');
