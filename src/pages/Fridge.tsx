@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
-import { IngredientIcon } from '../components/IngredientIcon';
+import { LotCard } from '../components/LotCard';
 import { COMING_SOON, useToast } from '../components/Toast';
-import { getIngredient } from '../data/ingredients';
-import { STORAGE_LABEL } from '../data/types';
-import { filterCounts, freshKinds, matchesFilter, remainingRatio, sortedLots, type InventoryFilter } from '../domain/inventory';
+import { filterCounts, freshKinds, matchesFilter, sortedLots, type InventoryFilter } from '../domain/inventory';
 import { today } from '../lib/clock';
 import { getInventory, useStored } from '../lib/storage';
 
@@ -63,25 +61,7 @@ export function Fridge() {
               <div className="card"><p className="empty">{current.empty}</p></div>
             ) : (
               <ul className="lot-grid" aria-label="재고 목록">
-                {visible.map(({ lot, badge }) => {
-                  const name = getIngredient(lot.ingredientId)?.name ?? lot.ingredientId;
-                  const pct = Math.round(remainingRatio(lot, t) * 100);
-                  return (
-                    <li key={lot.id}>
-                      <button type="button" className="lot-card" onClick={() => navigate(`/fridge/${lot.id}`)}>
-                        <IngredientIcon ingredientId={lot.ingredientId} name={name} />
-                        <b className="lot-card-name">{name}</b>
-                        <span className="small muted">{lot.displayLabel} · {STORAGE_LABEL[lot.storage]}</span>
-                        <span className="lot-card-foot">
-                          <span className={`shelf-bar shelf-${badge.tone}`} aria-hidden="true" data-pct={pct}>
-                            <span style={{ width: `${pct}%` }} />
-                          </span>
-                          <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
+                {visible.map(({ lot, badge }) => <li key={lot.id}><LotCard lot={lot} badge={badge} today={t} /></li>)}
               </ul>
             )}
           </>

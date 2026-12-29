@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Header } from '../components/Header';
-import { RecipeIcon } from '../components/RecipeIcon';
+import { RecipeCard } from '../components/RecipeCard';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import { filterIngredients, filterRecipes, listRecipes } from '../domain/recipes';
 import { today } from '../lib/clock';
 import { getInventory, getProfile, useStored } from '../lib/storage';
-
-export const DETAIL_SOON = '상세 화면 개발 중';
 
 const nameOf = (id: string) => getIngredient(id)?.name ?? id;
 
@@ -65,17 +63,7 @@ export function Recipes() {
               <div className="card"><p className="empty">고른 재료가 모두 들어간 레시피가 없어요</p></div>
             ) : (
               <ul className="recipe-grid" aria-label="레시피 목록">
-                {visible.map(({ recipe, ready }) => (
-                  <li key={recipe.id}>
-                    <button type="button" className={ready ? 'lot-card recipe-card ready' : 'lot-card recipe-card'}
-                      onClick={() => toast(DETAIL_SOON)}>
-                      <RecipeIcon recipeId={recipe.id} name={recipe.name} />
-                      <b className="lot-card-name">{recipe.name}</b>
-                      <span className="recipe-card-ings small">{recipe.ingredients.map((i) => nameOf(i.ingredientId)).join(' · ')}</span>
-                      {ready && <span className="recipe-card-foot"><span className="badge badge-success">바로 가능</span></span>}
-                    </button>
-                  </li>
-                ))}
+                {visible.map((r) => <li key={r.recipe.id}><RecipeCard {...r} /></li>)}
               </ul>
             )}
           </>

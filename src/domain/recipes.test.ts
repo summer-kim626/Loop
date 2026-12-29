@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterIngredients, filterRecipes, listRecipes, matchRecipes, mealsNowFrom } from './recipes';
+import { filterIngredients, filterRecipes, listRecipes, matchRecipes, mealsNowFrom, recommendRecipes } from './recipes';
 import { INGREDIENTS } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
 import { lot, profile, TODAY } from '../test/fixtures';
@@ -108,5 +108,28 @@ describe('레시피 재료 필터 (REQ-162)', () => {
     expect(pick(['kimchi', 'spinach'], false)).toEqual(['시금치 계란볶음', '김치찌개']);
     expect(pick(['kimchi', 'spinach'], true)).toEqual([]);
     expect(pick(['egg', 'green_onion'], true)).toEqual(['양파 달걀볶음', '계란말이', '새우 계란볶음밥']);
+  });
+});
+
+describe('홈 추천 레시피 (REQ-166)', () => {
+  const names = (...args: Parameters<typeof recommendRecipes>) => recommendRecipes(...args).map((i) => i.recipe.name);
+  it('가진 재료가 든 레시피만, 모자란 재료가 적은 순서', () => {
+    expect(names([lot('potato', 3, 5)], profile(), TODAY)).toEqual(['양파 감자조림', '양파 카레', '닭볶음탕']);
+  });
+  it('양이 모자라도 가진 재료로 보고, 바로 가능한 레시피는 뺀다', () => {
+    const list = names([lot('egg', 2, 5), lot('green_onion', 20, 5)], profile(), TODAY);
+    expect(list).not.toContain('계란말이');
+    expect(list[0]).toBe('두부 계란부침');
+    expect(names([lot('kimchi', 1, 5)], profile(), TODAY)).toEqual(['김치찌개']);
+  });
+  it('가진 재료가 든 레시피가 없으면 저장된 순서로 대신한다. 기한 지난 재료는 세지 않는다', () => {
+    const saved = RECIPES.map((r) => r.name);
+    expect(names([], profile(), TODAY)).toEqual(saved);
+    expect(names([lot('spinach', 200, -1)], profile(), TODAY)).toEqual(saved);
+  });
+  it('알레르기 재료가 든 레시피는 대신 보여 줄 때도 뺀다', () => {
+    const p = profile({ allergies: ['새우'] });
+    expect(names([lot('egg', 1, 5)], p, TODAY)).not.toContain('새우 계란볶음밥');
+    expect(names([], p, TODAY)).not.toContain('새우 계란볶음밥');
   });
 });

@@ -110,3 +110,18 @@ export function filterRecipes(items: RecipeListItem[], ingredientIds: string[], 
     return matchAll ? ingredientIds.every(has) : ingredientIds.some(has);
   });
 }
+
+/**
+ * 홈의 추천 레시피 (REQ-166). 가진 재료가 하나라도 든 레시피를 모자란 재료가 적은 순서로 돌려준다.
+ * 바로 만들 수 있는 것은 따로 보여 주므로 뺀다. 맞는 것이 없으면 나머지 레시피를 저장된 순서로 대신한다.
+ */
+export function recommendRecipes(
+  inventory: InventoryLot[], profile: Profile, today: string, recipes: Recipe[] = RECIPES,
+): RecipeListItem[] {
+  const rest = listRecipes(inventory, profile, today, recipes).filter((i) => !i.ready);
+  const stockOf = (id: string) => freshStock(inventory, id, today);
+  const missing = ({ recipe }: RecipeListItem) =>
+    recipe.ingredients.filter((ri) => stockOf(ri.ingredientId) + 1e-6 < ri.amountBase).length;
+  const owned = rest.filter(({ recipe }) => recipe.ingredients.some((ri) => stockOf(ri.ingredientId) > 0));
+  return owned.length > 0 ? owned.sort((a, b) => missing(a) - missing(b)) : rest;
+}

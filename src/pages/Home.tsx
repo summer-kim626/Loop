@@ -1,41 +1,34 @@
 import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { SmallSearchIcon } from '../components/Icons';
+import { LotCard } from '../components/LotCard';
+import { RecipeCard } from '../components/RecipeCard';
 import { COMING_SOON, useToast } from '../components/Toast';
-import { getIngredient } from '../data/ingredients';
-import type { InventoryLot, Profile, ConsumptionLog } from '../data/types';
-import { expiringLots } from '../domain/expiry';
-import { lotMeals } from '../domain/inventory';
-import { matchRecipes } from '../domain/recipes';
-import { diffDays, today } from '../lib/clock';
-import { getInventory, getLogs, getProfile, useStored } from '../lib/storage';
+import { sortedLots } from '../domain/inventory';
+import { listRecipes, recommendRecipes } from '../domain/recipes';
+import { today } from '../lib/clock';
+import { getInventory, getProfile, useStored } from '../lib/storage';
 
-/** 임박 재료 보조 줄: 남은 양 n끼 · 추천 레시피 (REQ-021 · D-04) */
-export function lotHint(lot: InventoryLot, inventory: InventoryLot[], profile: Profile, logs: ConsumptionLog[], t: string): string {
-  if (!getIngredient(lot.ingredientId)) return '';
-  const meals = lotMeals(lot, profile, logs, t);
-  // 기한 지난 재고로는 레시피를 추천하지 않는다 (REQ-061 · P-05)
-  const recipe = diffDays(t, lot.expiresAt) < 0 ? undefined
-    : matchRecipes(lot.ingredientId, lot.quantityBase, inventory, profile, t).ready[0];
-  return recipe ? `남은 양 ${meals}끼 · ${recipe.name}에 쓰기 좋아요` : `남은 양 ${meals}끼`;
-}
+/** 가장 넓은 화면의 카드 수. 좁은 화면에서 넘치는 카드는 CSS로 숨긴다 (fill-home design D3) */
+const MAX_LOTS = 8;
+const MAX_RECIPES = 4;
 
-/** HOME-01 (REQ-020 · REQ-021) */
+/** HOME-01 (REQ-020 · REQ-163 ~ REQ-166) */
 export function Home() {
   const navigate = useNavigate();
   const toast = useToast();
   const inventory = useStored(getInventory);
   const profile = useStored(getProfile);
-  const logs = useStored(getLogs);
   const t = today();
-  const expiring = expiringLots(inventory, t);
+  const lots = sortedLots(inventory, t).slice(0, MAX_LOTS);
+  const recipes = listRecipes(inventory, profile, t).filter((r) => r.ready).slice(0, MAX_RECIPES);
+  const recommended = recommendRecipes(inventory, profile, t).slice(0, MAX_RECIPES);
   const goSimulate = () => navigate('/simulate', { state: { focusName: true } });
 
   return (
     <>
       <Header onBell={() => toast(COMING_SOON)} />
       <main className="page home">
-        <div className="home-main">
         <section className="greeting">
           <h1>오늘 장 보러 가세요?</h1>
           <p className="muted">사기 전에 몇 끼가 되는지 먼저 확인해 보세요.</p>
@@ -50,38 +43,48 @@ export function Home() {
             <span>사려는 재료와 양 (예: 양파 1kg)</span>
           </button>
         </div>
-        </div>
 
-        <section aria-labelledby="expiring-title" className="stack home-side">
-          <div className="row between">
-            <h2 id="expiring-title" className="section-title">기한이 얼마 안 남았어요</h2>
-            <button type="button" className="link-btn" onClick={() => navigate('/fridge')}>냉장고 전체 보기</button>
-          </div>
-          <div className="card">
-            {expiring.length === 0 ? (
-              <p className="empty">이번 주는 여유 있어요</p>
-            ) : (
-              <ul className="list">
-                {expiring.map(({ lot, badge }) => {
-                  const name = getIngredient(lot.ingredientId)?.name ?? lot.ingredientId;
-                  return (
-                    <li key={lot.id}>
-                      <button type="button" className="list-item lot-row" onClick={() => navigate(`/fridge/${lot.id}`)}>
-                      <span className="lot-avatar" aria-hidden="true">{name.slice(0, 1)}</span>
-                      <span className="lot-body">
-                        <b>{name}</b>
-                        <span className="muted small"> · {lot.displayLabel}</span>
-                        <span className="lot-hint small muted">{lotHint(lot, inventory, profile, logs, t)}</span>
-                      </span>
-                      <span className={`badge badge-${badge.tone}`}>{badge.text}</span>
-                      </button>
-                    </li>
-                  );
-                })}
+        {lots.length === 0 ? (
+          <section className="card empty-state" aria-label="냉장고 안내">
+            <p className="empty-title">냉장고에 재료를 담으면 만들 수 있는 레시피를 알려 드려요</p>
+            <button type="button" className="btn btn-secondary btn-block" onClick={() => navigate('/fridge/add')}>재료 담기</button>
+          </section>
+        ) : (
+          <>
+            <section aria-labelledby="home-lots-title" className="stack">
+              <div className="row between">
+                <h2 id="home-lots-title" className="section-title">냉장고 재고</h2>
+                <button type="button" className="link-btn" onClick={() => navigate('/fridge')}>냉장고 전체 보기</button>
+              </div>
+              <ul className="recipe-grid home-lots">
+                {lots.map(({ lot, badge }) => <li key={lot.id}><LotCard lot={lot} badge={badge} today={t} /></li>)}
               </ul>
-            )}
-          </div>
-        </section>
+            </section>
+
+            <section aria-labelledby="home-recipes-title" className="stack">
+              <div className="row between">
+                <h2 id="home-recipes-title" className="section-title">지금 만들 수 있는 레시피</h2>
+                <button type="button" className="link-btn" onClick={() => navigate('/recipes')}>레시피 전체 보기</button>
+              </div>
+              {recipes.length === 0 ? (
+                <div className="card"><p className="empty">지금 재고로 바로 만들 수 있는 레시피가 없어요</p></div>
+              ) : (
+                <ul className="recipe-grid home-recipes">
+                  {recipes.map((r) => <li key={r.recipe.id}><RecipeCard {...r} /></li>)}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+
+        {recommended.length > 0 && (
+          <section aria-labelledby="home-recommend-title" className="stack">
+            <h2 id="home-recommend-title" className="section-title">추천 레시피</h2>
+            <ul className="recipe-grid home-recommend">
+              {recommended.map((r) => <li key={r.recipe.id}><RecipeCard {...r} /></li>)}
+            </ul>
+          </section>
+        )}
       </main>
     </>
   );

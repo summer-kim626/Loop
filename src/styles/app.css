@@ -26,7 +26,7 @@ button { cursor: pointer; }
   padding: 8px var(--page-pad) calc(var(--tabbar-h) + 24px); display: flex; flex-direction: column; gap: 14px;
 }
 .page.narrow { max-width: var(--narrow-max); }
-.home-main, .result-main, .result-side { display: contents; }
+.result-main, .result-side { display: contents; }
 .page.with-cta { padding-bottom: calc(var(--tabbar-h) + 96px); }
 
 /* ---------- 헤더 ---------- */
@@ -194,12 +194,7 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 .hero-search:active { background: var(--color-primary-soft); }
 .greeting h1 { margin: 4px 0 4px; font-size: 22px; line-height: 1.3; }
 .greeting p { margin: 0; font-size: 14px; }
-.lot-avatar {
-  flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
-  background: var(--color-primary-soft); color: var(--color-text); font-weight: 700;
-}
 .lot-body { flex: 1; min-width: 0; }
-.lot-hint { display: block; margin-top: 2px; }
 .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .metric { border: 0; background: var(--color-surface); border-radius: var(--radius-md); padding: 14px 10px; box-shadow: var(--shadow-card); text-align: left; }
 .metrics.two { grid-template-columns: repeat(2, 1fr); }
@@ -447,11 +442,10 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 
   .recipe-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
-  .page.home, .page.result, .page.fridge-detail {
+  .page.result, .page.fridge-detail {
     display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; align-content: start; gap: 24px 32px;
   }
-  .home-main, .result-main, .result-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-  .home-side { position: sticky; top: 88px; }
+  .result-main, .result-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
   .hero-card { padding: 28px; }
   .hero-card h2 { font-size: 28px; }
 
@@ -505,4 +499,12 @@ a.header-logo, a.nav-logo { text-decoration: none; }
 @media (min-width: 1200px) {
   .chip-lines { flex-flow: row wrap; overflow-x: visible; margin-inline: 0; padding-inline: 0; }
   .chip-line { display: contents; }
+}
+
+/* 홈 카드 수: 재고 4 · 6 · 8개, 레시피 4 · 3 · 4개, 추천은 한 줄 2 · 3 · 4개 (REQ-163 · REQ-164 · REQ-166) */
+@media (max-width: 767.98px) {
+  .home-lots > li:nth-child(n + 5), .home-recommend > li:nth-child(n + 3) { display: none; }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .home-lots > li:nth-child(n + 7), .home-recipes > li:nth-child(n + 4), .home-recommend > li:nth-child(n + 4) { display: none; }
 }
