@@ -542,7 +542,7 @@ describe('분석 → 결과 (REQ-040 ~ REQ-046, REQ-062)', () => {
     expect(screen.getByRole('button', { name: '분석하기' })).toBeInTheDocument();
     act(() => setDecisions([])); // 저장 실패 때 메모리에 남은 기록이 다음 테스트로 넘어가지 않게 비운다
   });
-  it('가입자: 샀어요 → 추가하기 → 재고 추가 · 홈 이동 / 닫기는 변화 없음', async () => {
+  it('로그인 상태: 샀어요 → 추가하기 → 재고 추가 · 홈 이동 / 닫기는 변화 없음', async () => {
     fillScenario('onion');
     const before = getInventory().length;
     const { user } = renderApp('/simulate');

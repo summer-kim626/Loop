@@ -15,7 +15,7 @@ export const KEYS = {
   backupMeta: 'loop:v1:backup-meta',
   /** 재고 등록 화면의 작성 중 목록 (inventory-registration design D7) */
   registerDraft: 'loop:v1:register-draft',
-  /** 시연용 가입 여부. 백업에는 넣지 않는다 (membership design D1) */
+  /** 시연용 로그인 여부. 백업에는 넣지 않는다 (membership design D1) */
   member: 'loop:v1:member',
 } as const;
 
@@ -165,8 +165,13 @@ export const setMode = (v: AppMode) => {
 };
 export const isRealMode = () => getMode() === 'real';
 
-/* ---------- 시연용 가입 (REQ-139 · membership design D1) ---------- */
-export interface Member { joinedAt: string | null }
+/* ---------- 시연용 로그인 (REQ-139 · add-demo-login design D1) ---------- */
+export interface Member {
+  /** 값이 있으면 로그인 상태. 이전 버전의 시연용 가입일도 그대로 쓴다 */
+  joinedAt: string | null;
+  /** 로그아웃한 적이 있는 기기 — 다시 로그인할 때 sign_up을 보내지 않는다 */
+  loggedOut?: true;
+}
 const isMemberValue = (v: unknown): v is Member => isObj(v) && (v.joinedAt === null || isStr(v.joinedAt));
 const GUEST: Member = { joinedAt: null };
 export const getMember = () => read(KEYS.member, isMemberValue, () => GUEST);

@@ -11,7 +11,8 @@ import { TIMEOUT_MS } from '../services/analyze';
 import { EMPTY_DRAFT, saveDraft } from '../services/draft';
 import { deny, gtmScripts, grant, names, resetAnalytics, sent, sentOnly, stubObserver } from '../test/analytics';
 import { TODAY } from '../test/fixtures';
-import { renderApp } from '../test/render';
+import { isMember } from '../services/membership';
+import { login, renderApp } from '../test/render';
 
 beforeEach(() => { resetAnalytics(); vi.useFakeTimers({ shouldAdvanceTime: true }); setNow(Date.parse(`${TODAY}T03:00:00Z`)); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); act(() => clearAll()); vi.useRealTimers(); setNow(null); resetAnalytics(); });
@@ -77,10 +78,11 @@ describe('기본 수집과 설정 (REQ-146 · REQ-147)', () => {
 describe('서비스 이벤트 (REQ-148)', () => {
   beforeEach(grant);
 
-  it('계산하고 가입하며 추가: 순서대로 한 번씩', async () => {
+  it('계산하고 로그인하며 추가: 순서대로 한 번씩', async () => {
     const user = await toResult();
     await user.click(button('샀어요'));
-    await user.click(button('가입하고 추가하기'));
+    await user.click(button('로그인하고 추가하기'));
+    await login(user);
     expect(sentOnly()).toEqual([
       { event: 'simulation_submit', submit_source: 'cta', ...onion },
       { event: 'simulation_complete', result_type: 'initial', ...onion },
@@ -93,7 +95,7 @@ describe('서비스 이벤트 (REQ-148)', () => {
     expect(paths()).toEqual(['/simulate', '/simulate/analyzing', '/simulate/result', '/']);
   });
 
-  it('가입자는 sign_up이 없고, 고친 양으로 구간을 정한다', async () => {
+  it('로그인 상태는 sign_up이 없고, 고친 양으로 구간을 정한다', async () => {
     setMember({ joinedAt: TODAY });
     const user = await toResult();
     await user.click(button('샀어요'));
@@ -133,7 +135,7 @@ describe('서비스 이벤트 (REQ-148)', () => {
     expect(sentOnly().at(-1)).toMatchObject({ choice: 'skip' });
   });
 
-  it('저장 실패: 미가입자는 셋 다, 가입자는 추가만 보내지 않는다', async () => {
+  it('저장 실패: 로그아웃 상태는 셋 다, 로그인 상태는 추가만 보내지 않는다', async () => {
     const fail = () => {
       const set = Storage.prototype.setItem;
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
@@ -144,7 +146,8 @@ describe('서비스 이벤트 (REQ-148)', () => {
     const user = await toResult();
     fail();
     await user.click(button('샀어요'));
-    await user.click(button('가입하고 추가하기'));
+    await user.click(button('로그인하고 추가하기'));
+    await login(user);
     expect(names().at(-1)).toBe('decision_start');
     vi.restoreAllMocks();
     act(() => { setMember({ joinedAt: TODAY }); });
@@ -205,27 +208,39 @@ describe('서비스 이벤트 (REQ-148)', () => {
   });
 });
 
-describe('냉장고와 가입 (REQ-148 · REQ-150)', () => {
+describe('냉장고와 로그인 (REQ-148 · REQ-150)', () => {
   beforeEach(grant);
-  it('직접 담기: 두 재료를 한 번에, 미가입자는 가입까지', async () => {
+  it('직접 담기: 두 재료를 한 번에, 로그아웃 상태는 로그인까지', async () => {
     const { user } = renderApp('/fridge/add');
     for (const n of ['양파', '돼지고기 앞다리살']) {
       await user.type(screen.getByRole('combobox'), n);
       await user.click(screen.getAllByRole('option')[0]);
     }
     await user.click(button(/냉장고에 담기 \(/));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '가입하고 담기' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '로그인하고 담기' }));
+    await login(user);
     expect(sentOnly()).toEqual([
       { event: 'inventory_add', add_source: 'register', item_count: 2, ingredient_category: 'multiple', quantity_range: 'multiple' },
       { event: 'sign_up', method: 'demo', sign_up_source: 'register' },
     ]);
   });
-  it('모드를 바꾸며 가입', async () => {
+  it('모드를 바꾸며 로그인', async () => {
     const { user } = renderApp('/');
     await user.click(button(/시연/));
     await user.click(button('내 냉장고로 쓰기'));
-    await user.click(button('가입하고 빈 냉장고로 시작'));
+    await user.click(button('로그인하고 빈 냉장고로 시작'));
+    await login(user);
     expect(sentOnly()).toEqual([{ event: 'sign_up', method: 'demo', sign_up_source: 'mode_switch' }]);
+  });
+  it('로그아웃했다가 다시 로그인하면 sign_up을 보내지 않는다 (REQ-139)', async () => {
+    setMember({ joinedAt: null, loggedOut: true });
+    const { user } = renderApp('/');
+    await user.click(button(/시연/));
+    await user.click(button('내 냉장고로 쓰기'));
+    await user.click(button('로그인하고 빈 냉장고로 시작'));
+    await login(user);
+    expect(isMember()).toBe(true);
+    expect(sentOnly()).toEqual([]);
   });
   it('시연 재고 상세의 주소에 재고 ID가 없다', () => {
     renderApp('/fridge/seed-egg');

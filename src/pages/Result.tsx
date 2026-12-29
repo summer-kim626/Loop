@@ -7,7 +7,8 @@ import { Header } from '../components/Header';
 import { BottomSheet } from '../components/BottomSheet';
 import { ExpiryLine } from '../components/ExpiryLine';
 import { InfoIcon } from '../components/Icons';
-import { JoinNotice, KEEP_TEXT } from '../components/JoinNotice';
+import { KEEP_TEXT, LoginNotice } from '../components/LoginNotice';
+import { LoginSheet } from '../components/LoginSheet';
 import { COMING_SOON, useToast } from '../components/Toast';
 import { getIngredient } from '../data/ingredients';
 import { RECIPES } from '../data/recipes';
@@ -21,7 +22,7 @@ import { baseUnitLabel, formatBase, won } from '../lib/format';
 import { newId } from '../lib/ids';
 import { recordDecision } from '../services/decisions';
 import { clearDraft } from '../services/draft';
-import { isMember, joinAndAdd } from '../services/membership';
+import { isFirstLogin, isMember, joinAndAdd } from '../services/membership';
 import { session, type ShownResult } from '../services/session';
 import { getInventory, getLogs, getProfile, setInventory, setProfile, useStored } from '../lib/storage';
 
@@ -121,13 +122,14 @@ export function Result() {
       purchasedAt: today(), storage: r.storage, expiresAt, expiryUserSet: false,
     };
     const added = () => track('inventory_add', { add_source: 'result', item_count: 1, ...stockParams(r.ingredientId, q) });
+    const first = isFirstLogin();
     if (member) {
       const saved = setInventory([...getInventory(), lot]);
       finishBuy('냉장고에 추가했어요', saved ? added : undefined);
     } else if (joinAndAdd([lot])) {
-      finishBuy('가입하고 냉장고에 추가했어요', () => {
+      finishBuy('로그인하고 냉장고에 추가했어요', () => {
         added();
-        track('sign_up', { method: 'demo', sign_up_source: 'result' });
+        if (first) track('sign_up', { method: 'demo', sign_up_source: 'result' });
       });
     }
   };
@@ -328,9 +330,13 @@ function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, member, o
   onAdd: (q: number, expiresAt: string) => void; onSkipAdd: () => void;
 }) {
   const [q, setQ] = useState(String(quantity));
+  const [loginOpen, setLoginOpen] = useState(false);
   const t = today();
   const expiresAt = addDays(t, expiryDays);
   const valid = Number(q) > 0;
+  const add = () => onAdd(Number(q), expiresAt);
+  // 양은 이 컴포넌트가 들고 있어 로그인을 취소해도 남는다 (REQ-155)
+  if (loginOpen) return <LoginSheet onClose={() => setLoginOpen(false)} onSuccess={() => { setLoginOpen(false); add(); }} />;
   return (
     <BottomSheet title="냉장고에 추가할까요?" onClose={onClose}>
       <p className="sheet-text">{KEEP_TEXT}</p>
@@ -342,9 +348,9 @@ function StoreSheet({ unit, quantity, storage, expiryDays, freezeHint, member, o
         <ExpiryLine storage={storage} expiresAt={expiresAt} purchasedAt={t} />
         {freezeHint && <p className="field-hint">냉동했다면 담은 뒤 재료를 눌러 바꿔 주세요</p>}
       </div>
-      {!member && <JoinNotice />}
+      {!member && <LoginNotice />}
       <button type="button" className="btn btn-primary btn-block" aria-disabled={!valid} disabled={!valid}
-        onClick={() => onAdd(Number(q), expiresAt)}>{member ? '추가하기' : '가입하고 추가하기'}</button>
+        onClick={() => (member ? add() : setLoginOpen(true))}>{member ? '추가하기' : '로그인하고 추가하기'}</button>
       <button type="button" className="btn btn-ghost btn-block" onClick={onSkipAdd}>추가 안 할게요</button>
     </BottomSheet>
   );

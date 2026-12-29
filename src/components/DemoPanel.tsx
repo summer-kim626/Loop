@@ -4,14 +4,14 @@ import { DATA_TEXT, NOT_SAVED_TEXT, agree, refuse } from '../analytics';
 import { isCollecting, subscribeConsent } from '../analytics/consent';
 import { track } from '../analytics/events';
 import { BottomSheet } from './BottomSheet';
-import { JOIN_TEXT } from './JoinNotice';
+import { LoginSheet } from './LoginSheet';
 import { ScenarioPicker } from './ScenarioPicker';
 import { useToast } from './Toast';
 import { FAILURE_LABEL, type FailureType } from '../data/types';
 import { getScenario, type ScenarioId } from '../data/scenarios';
 import { clearAll, getBackupMeta, getDemo, getInventory, getMode, setDemo, setMode, useStored } from '../lib/storage';
 import { applyScenario } from '../services/scenario';
-import { isMember, join } from '../services/membership';
+import { isFirstLogin, isMember, join, logout } from '../services/membership';
 import {
   applyBackup, BACKUP_ERROR_TEXT, daysSinceExport, downloadBackup, exportedDate, lastExportLabel, parseBackup,
   readFileText, requestPersist, shouldSuggestBackup, startEmpty, type BackupError, type BackupFile,
@@ -32,7 +32,10 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   const meta = useStored(getBackupMeta);
   const real = mode === 'real';
   const member = useStored(isMember);
-  const joinLabel = (label: string) => (member ? label : `가입하고 ${label}`);
+  const loginLabel = (label: string) => (member ? label : `로그인하고 ${label}`);
+  /** 로그인한 뒤 이어서 할 일. 있으면 로그인 폼을 보여 준다 (REQ-155) */
+  const [afterLogin, setAfterLogin] = useState<(() => void) | null>(null);
+  const withLogin = (action: () => void) => (member ? action() : setAfterLogin(() => action));
   const collecting = useSyncExternalStore(subscribeConsent, isCollecting);
   const navigate = useNavigate();
   const toast = useToast();
@@ -52,14 +55,15 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   };
 
   const toReal = (empty: boolean) => {
-    // 가입 전에는 시연 모드만 쓴다. 가입을 저장하지 못하면 바꾸지 않는다 (REQ-100)
+    const first = isFirstLogin();
+    // 로그인 전에는 시연 모드만 쓴다. 로그인을 저장하지 못하면 바꾸지 않는다 (REQ-100)
     if (!member && !join()) return;
     if (empty) startEmpty();
     else setMode('real');
     setConfirmMode(false);
     void requestPersist();
     toast('내 냉장고 모드로 바꿨어요');
-    if (!member) track('sign_up', { method: 'demo', sign_up_source: 'mode_switch' });
+    if (first) track('sign_up', { method: 'demo', sign_up_source: 'mode_switch' });
   };
 
   const toDemo = () => {
@@ -83,16 +87,21 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
   };
 
   const confirmImport = () => {
+    const first = isFirstLogin();
     if (!preview || (!member && !join())) return;
     applyBackup(preview);
     setPreview(null);
     void requestPersist();
     toast('백업을 불러왔어요');
-    if (!member) track('sign_up', { method: 'demo', sign_up_source: 'backup_import' });
+    if (first) track('sign_up', { method: 'demo', sign_up_source: 'backup_import' });
   };
 
   const days = daysSinceExport(meta);
   const suggest = shouldSuggestBackup(real, inventory.length, days);
+
+  if (afterLogin) {
+    return <LoginSheet onClose={() => setAfterLogin(null)} onSuccess={() => { setAfterLogin(null); afterLogin(); }} />;
+  }
 
   return (
     <BottomSheet title={real ? '설정' : '시연용 도구'} onClose={onClose} dashed={!real}>
@@ -111,9 +120,8 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
           ) : (
             <div className="stack">
               <div className="notice notice-warning">내 냉장고로 쓰면 예시 데이터를 채우지 않아요. 어떻게 시작할까요?</div>
-              {!member && <p className="field-hint">{JOIN_TEXT}</p>}
-              <button type="button" className="btn btn-primary btn-block" onClick={() => toReal(true)}>{joinLabel('빈 냉장고로 시작')}</button>
-              <button type="button" className="btn btn-secondary btn-block" onClick={() => toReal(false)}>{joinLabel('지금 데이터 그대로 쓰기')}</button>
+              <button type="button" className="btn btn-primary btn-block" onClick={() => withLogin(() => toReal(true))}>{loginLabel('빈 냉장고로 시작')}</button>
+              <button type="button" className="btn btn-secondary btn-block" onClick={() => withLogin(() => toReal(false))}>{loginLabel('지금 데이터 그대로 쓰기')}</button>
               <button type="button" className="btn btn-ghost btn-block" onClick={() => setConfirmMode(false)}>취소</button>
             </div>
           )
@@ -198,10 +206,9 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
               {exportedDate(preview)}에 내보낸 파일이에요. 재고 {preview.data.inventory.length}건 · 소비 이력 {preview.data.consumptionLog.length}건 · 결정 기록 {preview.data.decisions.length}건.
               지금 데이터를 이 파일 내용으로 바꿀까요?
             </div>
-            {!member && <p className="field-hint">{JOIN_TEXT}</p>}
             <div className="row">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview(null)}>취소</button>
-              <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={confirmImport}>{joinLabel('파일 내용으로 바꾸기')}</button>
+              <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => withLogin(confirmImport)}>{loginLabel('파일 내용으로 바꾸기')}</button>
             </div>
           </div>
         )}
@@ -214,6 +221,10 @@ export function DemoPanel({ onClose }: { onClose: () => void }) {
             onClick={() => { if (!collecting) agree(); else if (!refuse()) toast(NOT_SAVED_TEXT); }} />
         </div>
         <p className="field-hint" style={{ margin: 0 }}>{DATA_TEXT}</p>
+        {member && (
+          <button type="button" className="btn btn-ghost btn-block"
+            onClick={() => { if (logout()) toast('로그아웃했어요. 재고와 기록은 이 기기에 남아 있어요'); }}>로그아웃</button>
+        )}
       </section>
     </BottomSheet>
   );
