@@ -49,6 +49,12 @@ describe('셸 (REQ-001, REQ-005)', () => {
     expect(links).toHaveLength(2);
     links.forEach((a) => expect(a).toHaveAttribute('href', '/landing.html'));
   });
+  it.each(['/simulate', '/fridge', '/fridge/add'])('%s: 내비게이션 로고만 랜딩 링크, 헤더 로고는 글자', (path) => {
+    renderApp(path);
+    const link = screen.getByRole('link', { name: '살까말까 소개 페이지로 이동' });
+    expect(link).toHaveAttribute('href', '/landing.html');
+    expect(screen.getByRole('navigation', { name: '주 메뉴' })).toContainElement(link);
+  });
   it('준비 중 탭은 이동하지 않고 안내', async () => {
     const { user } = renderApp('/');
     await user.click(screen.getByRole('button', { name: /레시피/ }));
@@ -59,7 +65,6 @@ describe('셸 (REQ-001, REQ-005)', () => {
     renderApp('/simulate');
     expect(screen.getByRole('button', { name: '뒤로가기' })).toBeInTheDocument();
     expect(screen.getByText('살까말까')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /소개 페이지/ })).toBeNull();
     expect(screen.getByText('사기 전 확인', { selector: '.header-title' })).toBeInTheDocument();
     expect(screen.queryByText(/로그인/)).toBeNull();
   });

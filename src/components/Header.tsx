@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { BackIcon, BellIcon } from './Icons';
 import { DemoPanel } from './DemoPanel';
 import { LogoLink } from './LogoLink';
@@ -20,6 +20,7 @@ interface Props {
 /** 공통 헤더 (REQ-005) + 시연 패널 · 설정 진입 (REQ-003 · REQ-004 · REQ-100 · REQ-101) */
 export function Header({ title, back, onBack, hideBack, onBell }: Props) {
   const navigate = useNavigate();
+  const atHome = useLocation().pathname === '/';
   const [demoOpen, setDemoOpen] = useState(false);
   const demo = useStored(getDemo);
   const real = useStored(getMode) === 'real';
@@ -41,7 +42,9 @@ export function Header({ title, back, onBack, hideBack, onBell }: Props) {
           </>
         ) : (
           <>
-            <LogoLink className="header-logo home">살까말까</LogoLink>
+            {atHome
+              ? <LogoLink className="header-logo home">살까말까</LogoLink>
+              : <span className="header-logo home">살까말까</span>}
             {onBell && (
               <button type="button" className="icon-btn" aria-label="알림" onClick={onBell}><BellIcon /></button>
             )}
