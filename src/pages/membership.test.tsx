@@ -172,7 +172,8 @@ describe('결과 화면의 냉장고 추가 질문 (REQ-046 · REQ-042)', () => 
     expect(getInventory()).toEqual(before);
     expect(isMember()).toBe(false);
     expect(loadDraft()).toEqual(EMPTY_DRAFT);
-    expect(screen.getByText('산 것으로 기록했어요')).toBeInTheDocument();
+    expect(screen.queryByText(/기록했어요/)).toBeNull();
+    expect(screen.getByRole('heading', { name: '오늘 장 보러 가세요?' })).toBeInTheDocument();
     expect(session.shown).toBeNull();
   });
   it('Esc로 닫으면 아무것도 바뀌지 않는다', async () => {

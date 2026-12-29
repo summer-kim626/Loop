@@ -103,14 +103,14 @@ export function Result() {
     navigate('/simulate', { replace: true });
   };
 
-  /** 샀어요 확정: 추가 여부와 상관없이 기록하고 홈으로 (REQ-042 · REQ-046) */
-  const finishBuy = (message: string, afterRecord?: () => void) => {
+  /** 샀어요 확정: 추가 여부와 상관없이 기록하고 홈으로. 기록했다는 안내는 하지 않는다 (REQ-042 · REQ-046) */
+  const finishBuy = (message?: string, afterRecord?: () => void) => {
     recordDecision(shown.resultId, r.ingredientId, 'buy');
     track('decision_complete', { choice: 'buy', ...what });
     afterRecord?.();
     clearDraft();
     session.shown = null;
-    toast(message);
+    if (message) toast(message);
     navigate('/', { replace: true });
   };
 
@@ -279,7 +279,7 @@ export function Result() {
         <StoreSheet unit={unit} quantity={r.quantityBase} storage={r.storage} expiryDays={c.expiry_days}
           onClose={() => cancelDecision('buy', 'close')}
           freezeHint={r.freezeDays !== null} member={member}
-          onAdd={addToFridge} onSkipAdd={() => finishBuy('산 것으로 기록했어요')} />
+          onAdd={addToFridge} onSkipAdd={() => finishBuy()} />
       )}
     </>
   );
