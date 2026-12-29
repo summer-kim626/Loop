@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCartIcon, FridgeIcon, HomeIcon, RecipeIcon, UserIcon } from './Icons';
+import { LogoLink } from './LogoLink';
 import { COMING_SOON, useToast } from './Toast';
 
 const TABS = [
@@ -17,6 +18,7 @@ export function TabBar() {
   const toast = useToast();
   return (
     <nav className="tabbar" aria-label="주 메뉴">
+      <LogoLink className="nav-logo"><span>살까</span><span>말까</span></LogoLink>
       {TABS.map(({ label, path, Icon }) => {
         const active = path === '/' ? pathname === '/' : path !== null && pathname.startsWith(path);
         return (

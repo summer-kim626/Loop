@@ -29,8 +29,8 @@ export type BackupError = 'too_large' | 'not_loop' | 'newer' | 'corrupt';
 
 export const BACKUP_ERROR_TEXT: Record<BackupError, string> = {
   too_large: '파일이 너무 커요',
-  not_loop: 'Loop 백업 파일이 아니에요',
-  newer: '더 새 버전의 Loop에서 만든 파일이에요',
+  not_loop: '살까말까 백업 파일이 아니에요',
+  newer: '더 새 버전의 살까말까에서 만든 파일이에요',
   corrupt: '파일 내용이 손상됐어요',
 };
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BackIcon, BellIcon } from './Icons';
 import { DemoPanel } from './DemoPanel';
+import { LogoLink } from './LogoLink';
 import { FAILURE_LABEL } from '../data/types';
 import { getDemo, getMode, useStored } from '../lib/storage';
 
@@ -27,7 +28,7 @@ export function Header({ title, back, onBack, hideBack, onBell }: Props) {
       <header className="header">
         {hideBack ? (
           <>
-            <span className="header-logo home">LOOP</span>
+            <span className="header-logo home">살까말까</span>
             {title && <span className="header-title">{title}</span>}
           </>
         ) : back !== undefined || onBack ? (
@@ -35,12 +36,12 @@ export function Header({ title, back, onBack, hideBack, onBell }: Props) {
             <button type="button" className="header-back" aria-label="뒤로가기" onClick={() => (onBack ? onBack() : navigate(back!))}>
               <BackIcon />
             </button>
-            <span className="header-logo">LOOP</span>
+            <span className="header-logo">살까말까</span>
             {title && <span className="header-title">{title}</span>}
           </>
         ) : (
           <>
-            <span className="header-logo home">LOOP</span>
+            <LogoLink className="header-logo home">살까말까</LogoLink>
             {onBell && (
               <button type="button" className="icon-btn" aria-label="알림" onClick={onBell}><BellIcon /></button>
             )}

@@ -43,16 +43,23 @@ describe('셸 (REQ-001, REQ-005)', () => {
     expect(screen.getByLabelText('재료')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /사기 전 확인/, current: 'page' })).toBeInTheDocument();
   });
+  it('홈의 로고(헤더 · 내비게이션)는 랜딩 페이지로 가는 링크', () => {
+    renderApp('/');
+    const links = screen.getAllByRole('link', { name: '살까말까 소개 페이지로 이동' });
+    expect(links).toHaveLength(2);
+    links.forEach((a) => expect(a).toHaveAttribute('href', '/landing.html'));
+  });
   it('준비 중 탭은 이동하지 않고 안내', async () => {
     const { user } = renderApp('/');
     await user.click(screen.getByRole('button', { name: /레시피/ }));
     expect(screen.getByText('준비 중이에요')).toBeInTheDocument();
     expect(screen.getByText('기한이 얼마 안 남았어요')).toBeInTheDocument();
   });
-  it('하위 화면 헤더: 뒤로가기 · LOOP · 제목, 로그인 없음', () => {
+  it('하위 화면 헤더: 뒤로가기 · 살까말까 · 제목, 로그인 없음', () => {
     renderApp('/simulate');
     expect(screen.getByRole('button', { name: '뒤로가기' })).toBeInTheDocument();
-    expect(screen.getByText('LOOP')).toBeInTheDocument();
+    expect(screen.getByText('살까말까')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /소개 페이지/ })).toBeNull();
     expect(screen.getByText('사기 전 확인', { selector: '.header-title' })).toBeInTheDocument();
     expect(screen.queryByText(/로그인/)).toBeNull();
   });
@@ -182,12 +189,12 @@ describe('사용 모드 · 데이터 백업 (REQ-100 ~ REQ-104)', () => {
     await openPanel(user);
     const input = screen.getByLabelText('백업 파일 선택');
     await user.upload(input, backupFile({ hello: 'world' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Loop 백업 파일이 아니에요');
+    expect(await screen.findByRole('alert')).toHaveTextContent('살까말까 백업 파일이 아니에요');
     const broken = { ...good, data: { ...good.data, inventory: [{ ...good.data.inventory[0], quantityBase: undefined }] } };
     await user.upload(input, backupFile(broken));
     expect(await screen.findByText('파일 내용이 손상됐어요')).toBeInTheDocument();
     await user.upload(input, backupFile({ ...good, schemaVersion: 2 }));
-    expect(await screen.findByText('더 새 버전의 Loop에서 만든 파일이에요')).toBeInTheDocument();
+    expect(await screen.findByText('더 새 버전의 살까말까에서 만든 파일이에요')).toBeInTheDocument();
     expect(getInventory()).toHaveLength(1);
     expect(getMode()).toBe('demo');
   });
