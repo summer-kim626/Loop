@@ -34,4 +34,32 @@ export const RECIPES: Recipe[] = [
     { ingredientId: 'zucchini', amountBase: 0.5 }, { ingredientId: 'tofu', amountBase: 0.5 }, { ingredientId: 'onion', amountBase: 50 }] },
   { id: 'r-bulgogi', name: '소불고기', minutes: 25, ingredients: [
     { ingredientId: 'beef', amountBase: 150 }, { ingredientId: 'onion', amountBase: 50 }, { ingredientId: 'garlic', amountBase: 10 }] },
+  { id: 'r-tuna-kimchi-rice', name: '참치 김치볶음밥', minutes: 15, ingredients: [
+    { ingredientId: 'tuna', amountBase: 1 }, { ingredientId: 'kimchi', amountBase: 80 }, { ingredientId: 'egg', amountBase: 1 }] },
+  { id: 'r-tuna-cucumber-rice', name: '참치 오이비빔밥', minutes: 10, ingredients: [
+    { ingredientId: 'tuna', amountBase: 1 }, { ingredientId: 'cucumber', amountBase: 0.5 }, { ingredientId: 'egg', amountBase: 1 }] },
+  { id: 'r-sprout-soup', name: '콩나물국', minutes: 15, ingredients: [
+    { ingredientId: 'bean_sprouts', amountBase: 100 }, { ingredientId: 'green_onion', amountBase: 20 }, { ingredientId: 'garlic', amountBase: 5 }] },
+  { id: 'r-sprout-pork', name: '콩나물 제육볶음', minutes: 25, ingredients: [
+    { ingredientId: 'bean_sprouts', amountBase: 100 }, { ingredientId: 'pork', amountBase: 200 }, { ingredientId: 'onion', amountBase: 50 }] },
+  { id: 'r-enoki-egg', name: '팽이버섯 계란전', minutes: 15, ingredients: [
+    { ingredientId: 'enoki', amountBase: 75 }, { ingredientId: 'egg', amountBase: 1 }] },
+  { id: 'r-enoki-bacon', name: '팽이버섯 베이컨말이', minutes: 15, ingredients: [
+    { ingredientId: 'enoki', amountBase: 75 }, { ingredientId: 'bacon', amountBase: 50 }] },
+  { id: 'r-beef-enoki', name: '소고기 버섯볶음', minutes: 15, ingredients: [
+    { ingredientId: 'beef', amountBase: 150 }, { ingredientId: 'enoki', amountBase: 75 }, { ingredientId: 'onion', amountBase: 50 }] },
+  { id: 'r-bacon-cabbage', name: '베이컨 양배추볶음', minutes: 15, ingredients: [
+    { ingredientId: 'bacon', amountBase: 50 }, { ingredientId: 'cabbage', amountBase: 150 }] },
+  { id: 'r-bacon-potato', name: '베이컨 감자볶음', minutes: 20, ingredients: [
+    { ingredientId: 'bacon', amountBase: 50 }, { ingredientId: 'potato', amountBase: 1 }, { ingredientId: 'onion', amountBase: 50 }] },
+  { id: 'r-cucumber-salad', name: '오이무침', minutes: 10, ingredients: [
+    { ingredientId: 'cucumber', amountBase: 0.5 }, { ingredientId: 'onion', amountBase: 50 }, { ingredientId: 'garlic', amountBase: 5 }] },
+  { id: 'r-shrimp-zucchini', name: '새우 애호박볶음', minutes: 15, ingredients: [
+    { ingredientId: 'shrimp', amountBase: 100 }, { ingredientId: 'zucchini', amountBase: 0.5 }, { ingredientId: 'garlic', amountBase: 5 }] },
+  { id: 'r-spinach-soup', name: '시금치 된장국', minutes: 15, ingredients: [
+    { ingredientId: 'spinach', amountBase: 70 }, { ingredientId: 'tofu', amountBase: 0.5 }, { ingredientId: 'green_onion', amountBase: 20 }] },
+  { id: 'r-steamed-egg', name: '계란찜', minutes: 15, ingredients: [
+    { ingredientId: 'egg', amountBase: 2 }, { ingredientId: 'green_onion', amountBase: 10 }] },
+  { id: 'r-potato-cheese', name: '감자 치즈구이', minutes: 20, ingredients: [
+    { ingredientId: 'potato', amountBase: 2 }, { ingredientId: 'cheese', amountBase: 1 }] },
 ];

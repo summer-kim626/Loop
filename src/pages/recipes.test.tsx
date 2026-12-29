@@ -37,9 +37,10 @@ describe('레시피 화면 (REQ-159 · REQ-160)', () => {
   it('바로 가능: 앞쪽 · 다른 배경 · 글자. 모자란 재료는 따로 적지 않는다', () => {
     setInventory([lot('egg', 2, 5), lot('green_onion', 20, 5)]);
     renderApp('/recipes');
-    expect(screen.getByText('바로 가능 1개')).toBeInTheDocument();
+    expect(screen.getByText('바로 가능 2개')).toBeInTheDocument();
     expect(cards()[0]).toHaveTextContent(/^계란말이계란 · 대파바로 가능$/);
-    expect(isReady(cards()[0])).toBe(true);
+    expect(cards()[1]).toHaveTextContent(/^계란찜계란 · 대파바로 가능$/);
+    expect(cards().map(isReady)).toEqual(cards().map((_, i) => i < 2));
     expect(card('닭볶음탕')).toHaveTextContent(/^닭볶음탕닭다리살 · 감자 · 당근$/);
     expect(isReady(card('닭볶음탕'))).toBe(false);
     expect(screen.queryByText(/필요/)).toBeNull();
@@ -64,6 +65,10 @@ describe('레시피 화면 (REQ-159 · REQ-160)', () => {
 });
 
 describe('재료 필터 (REQ-162)', () => {
+  it('칩은 1240px부터 넘기지 않고 펼친다', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/app.css'), 'utf8');
+    expect(css).toMatch(/@media \(min-width: 1240px\) \{\s*\.chip-lines \{ flex-flow: row wrap/);
+  });
   const chip = (name: string) => within(screen.getByRole('group', { name: '재료 필터' })).getByRole('button', { name });
   const names = () => cards().map((c) => c.querySelector('b')!.textContent);
   const checkbox = () => screen.getByRole('checkbox', { name: '모든 재료 포함' });
@@ -75,10 +80,10 @@ describe('재료 필터 (REQ-162)', () => {
     expect(chip('전체')).toHaveAttribute('aria-pressed', 'true');
     expect(checkbox()).not.toBeChecked();
     await user.click(chip('김치'));
-    expect(names()).toEqual(['김치찌개']);
+    expect(names()).toEqual(['김치찌개', '참치 김치볶음밥']);
     expect(chip('전체')).toHaveAttribute('aria-pressed', 'false');
     await user.click(chip('시금치'));
-    expect(names()).toEqual(['김치찌개', '시금치 계란볶음']);
+    expect(names()).toEqual(['김치찌개', '시금치 계란볶음', '참치 김치볶음밥', '시금치 된장국']);
     await user.click(chip('시금치'));
     await user.click(chip('김치'));
     expect(chip('전체')).toHaveAttribute('aria-pressed', 'true');
@@ -93,7 +98,7 @@ describe('재료 필터 (REQ-162)', () => {
     await user.click(chip('계란'));
     await user.click(chip('대파'));
     await user.click(checkbox());
-    expect(names()).toEqual(['양파 달걀볶음', '계란말이', '새우 계란볶음밥']);
+    expect(names()).toEqual(['양파 달걀볶음', '계란말이', '새우 계란볶음밥', '계란찜']);
     await user.click(chip('김치'));
     expect(screen.getByText('고른 재료가 모두 들어간 레시피가 없어요')).toBeInTheDocument();
     await user.click(checkbox());
@@ -102,7 +107,7 @@ describe('재료 필터 (REQ-162)', () => {
   it('바로 가능 개수는 보이는 카드만 센다. 고른 재료는 저장하지 않는다', async () => {
     setInventory([lot('egg', 2, 5), lot('green_onion', 20, 5), lot('kimchi', 500, 9), lot('pork', 400, 3), lot('tofu', 0.5, 3)]);
     const { user } = renderApp('/recipes');
-    expect(screen.getByText('바로 가능 3개')).toBeInTheDocument();
+    expect(screen.getByText('바로 가능 4개')).toBeInTheDocument();
     const before = JSON.stringify({ ...localStorage });
     await user.click(chip('김치'));
     expect(screen.getByText('바로 가능 1개')).toBeInTheDocument();

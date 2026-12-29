@@ -39,7 +39,7 @@ describe('홈의 만들 수 있는 레시피 (REQ-164)', () => {
   it('바로 가능한 레시피만 보이고, 누르면 개발 중 안내', async () => {
     setInventory([lot('egg', 2, 5), lot('green_onion', 20, 5), lot('kimchi', 500, 9), lot('pork', 100, 3), lot('tofu', 0.5, 3)]);
     const { user } = renderApp('/');
-    expect(names(RECIPES_TITLE)).toEqual(['계란말이', '두부 계란부침', '김치찌개']);
+    expect(names(RECIPES_TITLE)).toEqual(['계란말이', '두부 계란부침', '김치찌개', '계란찜']);
     await user.click(region(RECIPES_TITLE).getByRole('button', { name: /김치찌개/ }));
     expect(screen.getByText('상세 화면 개발 중')).toBeInTheDocument();
   });
@@ -61,7 +61,7 @@ describe('홈의 만들 수 있는 레시피 (REQ-164)', () => {
 it('추천 레시피: 바로 가능한 것과 겹치지 않게 최대 4개, 누르면 개발 중 안내 (REQ-166)', async () => {
   setInventory([lot('egg', 20, 5), lot('green_onion', 300, 5)]);
   const { user } = renderApp('/');
-  expect(names(RECIPES_TITLE)).toEqual(['계란말이']);
+  expect(names(RECIPES_TITLE)).toEqual(['계란말이', '계란찜']);
   expect(screen.queryByRole('button', { name: '로그인하고 내 냉장고 보기' })).toBeNull();
   expect(names('추천 레시피')).toEqual(['양파 달걀볶음', '닭다리살 대파구이', '두부 계란부침', '시금치 계란볶음']);
   await user.click(region('추천 레시피').getByRole('button', { name: /두부 계란부침/ }));
