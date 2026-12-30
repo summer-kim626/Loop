@@ -16,7 +16,7 @@ REQ-143, REQ-144
 
 ### 제외 범위 (Won't)
 
-- Search Console 속성 추가 · 소유권 [확인] · 사이트맵 제출 · 색인 요청(사용자가 콘솔에서 직접)
+- Search Console 색인 요청(사용자가 콘솔에서 직접). 소유권 [확인]과 사이트맵 제출은 C6에 따라 진행한다
 - 색인 · 검색 노출 · 순위 보장
 - 페이지 제목 · 설명 · 본문의 검색어 최적화
 - 대표 주소(canonical) 태그, 앱 내부 화면의 `noindex`
@@ -32,10 +32,11 @@ REQ-143, REQ-144
 | C3 | 파일 위치 | `public/`. Vite 빌드 결과인 `dist/`만 배포되기 때문 | 사용자 확정 (2026-12-23) |
 | C4 | 사이트맵 주소 | `/`, `/landing` 두 개. 개인 재고를 다루는 앱 내부 화면은 넣지 않는다 | 사용자 확정 (2026-12-23) |
 | C5 | robots.txt | 전체 수집 허용 + 사이트맵 위치 안내 | 사용자 확정 (2026-12-23) |
+| C6 | 인증 파일 추가 | 현재 계정용 파일을 추가하고 기존 파일은 그대로 둔다. 콘솔의 소유권 [확인]과 사이트맵 제출은 사용자 승인에 따라 AI가 진행한다 | 사용자 확정 (2026-12-30) |
 
 ## `[확인 필요]`
 
-없음. 인증 파일 `google06a27e202a41b976.html`은 2026-12-23에 사용자가 전달했다.
+없음. 인증 파일 `google06a27e202a41b976.html`은 2026-12-23에 사용자가 전달했다. 2026-12-30에 콘솔이 현재 계정용으로 다른 파일 `googleb46b78c6a907335b.html`을 요구해 추가했다. 기존 파일이 발급된 계정은 확인하지 못했다.
 
 ## 참조 자료
 
@@ -54,5 +55,5 @@ REQ-143, REQ-144
 
 ## Impact
 
-- `public/google06a27e202a41b976.html`, `public/sitemap.xml`, `public/robots.txt`
+- `public/google06a27e202a41b976.html`, `public/googleb46b78c6a907335b.html`, `public/sitemap.xml`, `public/robots.txt`
 - `vercel.json` · `index.html` · `landing.html` · `src/` 변경 없음
