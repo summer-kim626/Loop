@@ -164,9 +164,6 @@ export function Result() {
           <p className="estimate"><InfoIcon /> 끼니 수와 소비기한은 추정값이에요</p>
         </section>
 
-        </div>
-
-        <div className="result-side">
         {/* ③ 근거 + ④ 소포장 비교 */}
         <section className="card" aria-labelledby="basis-title">
           <div className="row between">
@@ -201,7 +198,9 @@ export function Result() {
             </div>
           )}
         </section>
+        </div>
 
+        <div className="result-side">
         {/* ⑤ 레시피 (REQ-062) */}
         <section className="stack" aria-labelledby="recipe-title">
           <h2 id="recipe-title" className="section-title">이렇게 먹을 수 있어요</h2>

@@ -782,6 +782,9 @@ describe('Figma 반영 (D-01 · D-02 · D-04 · D-05 · D-07 · D-10 · D-11 · 
     expect(answer).not.toContainElement(screen.getByRole('button', { name: '안 살게요' }));
     expect(screen.queryByText('지금 재료로 바로')).toBeNull();
     expect(screen.getByText('한 끼당 가격 비교').closest('section')).toContainElement(screen.getByRole('heading', { name: '이렇게 계산했어요' }));
+    // 계산 근거는 답 바로 아래, 웹 2단에서 같은 왼쪽 열 (REQ-112)
+    expect(answer.nextElementSibling).toContainElement(screen.getByRole('heading', { name: '이렇게 계산했어요' }));
+    expect(answer.parentElement).toHaveClass('result-main');
   });
 });
 
