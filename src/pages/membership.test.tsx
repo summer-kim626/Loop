@@ -351,6 +351,8 @@ describe('로그아웃 (REQ-156)', () => {
 it('랜딩: 계산만 가입 없이 된다고 알린다 (REQ-132)', () => {
   const html = readFileSync(resolve(process.cwd(), 'landing.html'), 'utf8');
   expect(html).not.toMatch(/가입 없이 바로 쓸 수|로그인이나 계정이 필요 없/);
-  expect(html.match(/가입 없이 바로 계산할 수 있어요/g)).toHaveLength(2);
+  // 히어로 안내와 검색 결과 설명(REQ-175)에 한 번씩
+  expect(html.match(/가입 없이 바로 계산할 수 있어요/g)).toHaveLength(1);
+  expect(html.match(/가입 없이 바로 계산해 보세요/g)).toHaveLength(1);
   expect(html).toContain('계산은 가입 없이 할 수 있어요.');
 });
