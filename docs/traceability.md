@@ -112,7 +112,7 @@
 | REQ-171 | 재고 상세 주소: 모든 재고에서 `/fridge/detail`, 예전 주소는 냉장고 목록으로 **(신규)** | 사용자 결정 U1(2026-12-30), CLAUDE.md §4 | `hide-lot-id-in-url` | fridge-inventory: 재고 상세 주소 | 1.1 · 2.1 | `src/lib/detailPath.ts` · `src/App.tsx` · `src/components/LotCard.tsx` · `src/pages/FridgeDetail.tsx` · `src/main.tsx` | `src/pages/detailPath.test.tsx` · 브라우저 375 · 1280px | 구현 완료 |
 | REQ-172 | 저장된 레시피 30개: 14개 추가, 모든 식재료에 레시피 1개 이상 **(신규)** | 사용자 요청 2026-12-30 (결정 V1 ~ V4), CLAUDE.md §4 | `add-more-recipes` | recipe-list: 저장된 레시피 | 1.1 · 1.2 | `src/data/recipes.ts` · `src/data/recipeIcons.ts` | `src/domain/recipes.test.ts` · `src/pages/recipes.test.tsx` · 브라우저 375 · 1280px | 구현 완료 |
 | REQ-173 | 방금 추가한 재료 표시: 사기 전 확인에서 추가하면 냉장고 목록 맨 앞에 "New" 배지, 화면을 나가면 사라짐 **(신규)** | 사용자 요청 2026-12-30 (결정 Z1 ~ Z7) | `show-new-item-in-fridge` | fridge-inventory: 방금 추가한 재료 표시 | 1.1 ~ 1.3 | `src/pages/Fridge.tsx` · `src/pages/Result.tsx` · `src/components/LotCard.tsx` · `src/services/session.ts` · `src/styles/app.css` | `src/pages/ui.test.tsx` · `src/pages/membership.test.tsx` · `src/pages/register.test.tsx` · 브라우저 320 · 375 · 768 · 1280px | 구현 완료 |
-| REQ-174 | 네이버 소유 확인 파일을 사이트 최상위 주소에서 제공 **(신규)** | 사용자 요청 2026-12-30 (결정 C7) | `add-search-console` | search-indexing: 네이버 소유 확인 파일 | 1.5 · 2.4 · 4.1 · 4.2 | `public/naver4a63dd5c902d41425d37adafb455acee.html` | `dist/` · 배포 사이트 응답 비교 | 구현 완료 (배포 · 네이버 소유 확인 대기) |
+| REQ-174 | 네이버 소유 확인 파일을 사이트 최상위 주소에서 제공 **(신규)** | 사용자 요청 2026-12-30 (결정 C7) | `add-search-console` | search-indexing: 네이버 소유 확인 파일 | 1.5 · 2.4 · 4.1 · 4.2 | `public/naver4a63dd5c902d41425d37adafb455acee.html` | `dist/` · 배포 사이트 응답 비교 | 구현 완료 (네이버 소유 확인 · 사이트맵 제출 2026-12-30) |
 
 > 태스크 번호는 각 change의 `tasks.md` 기준. 모든 change의 마지막 태스크는 이 문서 갱신이다.
 
@@ -227,3 +227,5 @@
 | 2026-12-30 | REQ-143 · 144 | Search Console 소유권 확인 완료(HTML 파일), `sitemap.xml` 제출 상태 "성공" · 발견된 페이지 2개. `/` · `/landing` 색인 요청(3.3)은 남음 |
 | 2026-12-30 | REQ-144 | 색인 상태 확인: `/` 색인됨(최근 크롤링 2026-12-23), `/landing` 미색인. `/landing` 색인 요청은 Search Console 일일 할당량 초과로 접수되지 않아 2026-12-31 이후 다시 요청 |
 | 2026-12-30 | REQ-174 | `add-search-console`에 네이버 서치어드바이저 등록 추가(사용자 요청, C7): 확인 파일을 `public/`에 추가. 사이트맵과 robots.txt는 기존 파일 사용. 배포와 소유 확인 대기 |
+| 2026-12-30 | REQ-174 | 네이버 확인 파일 배포 확인, 네이버 서치어드바이저 소유 확인 완료(사용자 화면 캡처). 사이트맵 제출(4.2)은 남음 |
+| 2026-12-30 | REQ-144 · 174 | 네이버 서치어드바이저에 `sitemap.xml` 제출, `/` · `/landing` 수집 요청 완료(사용자 확인). 수집 · 색인 결과는 미확인. Google `/landing` 색인 요청(3.3)은 남음 |
